@@ -16,11 +16,11 @@ Work in progress. Not a release.
 | --- | --- | --- |
 | PC, Renut on Vulkan | Main menu over the attract demo, the single-player menus and the first levels (running, jumping, gold, the timer, death and retry), the multiplayer game-mode menu and the co-op lobby; no error line | runs `boot3`, `play1`, `mp3` ([docs/testing.md](docs/testing.md)) |
 | Switch NRO in Ryujinx | The same menus and gameplay at 1080 lines docked, no error in 300 s runs; the guard build compares the machine copies with the generated code: 0 differences | runs `emu2`, `emu3`, `emu_guard1` |
-| Switch NRO on a console | Not run yet | |
+| Switch NRO on a console | The owner's run of the everyday NRO, docked: 59.9 fps on average over 20 ten-second windows, the slowest window 57.3, render thread 1.1 ms and GPU 1.9 ms in the slowest frame; no error line | the console's log ([docs/nplus-report.md](docs/nplus-report.md)) |
 | Machine copies of hot functions | 297 from a PC gameplay profile; PC verify (40 M calls) and the ARM guard (7.7 M calls): 0 differences | [docs/nplus-notes.md](docs/nplus-notes.md) |
 | Not-exact census | CG-13 (one flush mode) clean; the near-exact counters, float copies and delta chain in [docs/nplus-near-exact.md](docs/nplus-near-exact.md) | run `census1` |
-| Web installer | [installer/](installer/): the page makes the SD package from the player's own game files; published by [.github/workflows/installer-pages.yml](.github/workflows/installer-pages.yml) once the repository is public | |
-| Performance, PGO, release package | Not measured on a console | |
+| Web installer | [installer/](installer/): the page checks the player's own game files and makes the SD package in the browser; published by GitHub Pages once the repository is public ([Web installer](#web-installer) below) | `installer/release/manifest.json` (0.1.0) |
+| Performance, PGO, release package | One console run (above), no A/B yet; PGO not started | |
 
 Open faults and their next steps: [docs/known-issues.md](docs/known-issues.md).
 
@@ -52,6 +52,72 @@ rem 3. Generate, post-process, build and run the PC reference build: BUILDING.md
 The guest executable must be version 0.0.1.4 (base 0.0.1.4: no title update) built with XDK 2.0.6274, SHA-256
 `ebeb5652d9de8264df228aac16136d5f0aec5cb91310de0c406982af29a43f5e`. Every address in this port belongs to that file
 and to no other build of the game.
+
+## Web installer
+
+The installer is a web page that builds the Switch package from your own copy of the game, inside your browser.
+Nothing from your game is uploaded: the page reads the files on your computer and writes the zip straight to your
+downloads. It lives in [installer/](installer/) and is the ultimate base's installer
+([renut_nx_ultimate_installer](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_installer)) set up for N+ by
+[installer/game.json](installer/game.json).
+
+### Using it
+
+1. Extract your N+ LIVE package to a folder (`python tools\stfs_extract.py <your package> <folder>`). The folder must
+   hold `default.xex`, `Data0.zip` and `Data1.zip`.
+2. Open the installer page in desktop Chrome, Edge or Firefox (embedded browsers cannot start the page's workers) and
+   pick that folder.
+3. The page checks your copy against the release: `default.xex` must have the SHA-256 above, and the package's 27
+   files must all be there at their sizes. Any other build of the game is refused, because every address in the port
+   belongs to that one executable.
+4. Press "Create the zip". Extract the download to the root of the SD card: it makes `sdmc:/switch/nplus-nx/` with
+   `nplus-nx.nro`, `renut.toml` (the settings) and `game_root/` (your game files).
+5. Start NPlus-nx from the homebrew menu, opened through a game (title override) rather than the album, so the port
+   gets the console's full memory.
+
+N+ compiles its shaders at run time from HLSL in its own data, so the page has no shaders to make
+(`"shaders": false`): the NRO carries its translated shaders. N+'s data is 10.4 MB, so nothing is packed with LZ4
+either. The package is the NRO, the settings and your game files.
+
+### Settings
+
+`renut.toml` next to the NRO is the only settings file the game reads; everything else is built in. The shipped one
+sets MSAA (`msaa_level`, 1 = off), the frame cap (`frame_cap`, `"Off"` or `"30"`), the face button layout and the
+Joy-Con grip. Add `banjo_show_fps = true` to show the frame rate counter in the top-left corner (read at start).
+
+### Publishing it
+
+[.github/workflows/installer-pages.yml](.github/workflows/installer-pages.yml) deploys `installer/` to GitHub Pages
+on every push to `main` that touches it, without its tests and tools. While the repository is private it only checks
+that `game.json` and the release manifest parse, and deploys nothing. To publish:
+
+1. Make the repository public.
+2. In the repository's Settings, Pages, set the source to "GitHub Actions" (once).
+3. Run the "Installer page" workflow from the Actions tab, or push a change under `installer/`.
+
+The page is then at `https://jedisolar1.github.io/N_PLUS-NX/`.
+
+> [!IMPORTANT]
+> The page takes the NRO from `release/nplus-nx.nro` next to it and checks it against the SHA-256 in
+> `installer/release/manifest.json`. The NRO is not in git (it holds the recompiled game code, and `*.nro` is
+> ignored), so until it is served there the page checks a player's files but cannot make the zip. Release 0.1.0
+> names the NRO with SHA-256 `1dd4af1429909aa6b1005615eee6d42bd90ac29c547c04efefaa47a995ef09be`. Whether and how the NRO
+> is hosted (for example attached to a GitHub release and copied into the site by the workflow) is the owner's decision.
+
+### Making a new release
+
+Build the Switch NRO ([BUILDING.md](BUILDING.md)), then from `installer/`:
+
+```bat
+set PYTHONPATH=..\tools
+python tools\make_release.py --port .. --nro ..\app\out\switch\renut.nro --game ..\app\assets --version <version> --file ..\dist\switch\nplus-nx\renut.toml
+```
+
+It writes `release/manifest.json` (the version, the executable's hash, the 27 game files with their sizes, the NRO's
+hash), `release/renut.toml` and `release/nplus-nx.nro`. Commit the manifest and the toml; the NRO stays out of git.
+Check the manifest's `edition` reads "Xbox Live Arcade package". To try the page locally, run `python serve.py 8193 .`
+in `installer/` and open http://127.0.0.1:8193/ in Chrome. [installer/README.md](installer/README.md) has the
+installer's own documentation and tests.
 
 ## How it fits together
 
