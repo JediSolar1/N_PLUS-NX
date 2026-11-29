@@ -149,3 +149,14 @@ RET 6,001 functions (almost all r0 around the save / restore helpers, e.g. `__im
 Katamari's 6,595 / 14: N+'s tree needs the audit read properly (which of these are the helpers' own r0 and r12
 traffic) before non_argument_as_local, and read_before_write.py on a tree generated with non_volatile_as_local before
 that option. Left for after the console's first profile shows how much the helpers cost on the A57.
+
+## The level editor (2026-11-29)
+
+- `ed1`: the editor opens (an empty level, "Objects / Test Level / Mark Area"); its "Mark Area" stopped the game in
+  KeBugCheck: sub_821DBA68 (the editor's area marks) -> sub_8226A608 -> sub_8227A970, the XDK's own
+  BeginIndexedVertices running on Renut's device. N+'s BeginIndexedVertices is sub_8226A608 (LTCG: it reads r3, r7, r10
+  and sp+84; its two callers pass the full form's other arguments as constants: triangle list, base 0, 16 vertices,
+  16-bit indices, 24 bytes a vertex). Bound with asura-nx's raw body (draw.cpp; `raw:8226A608` in the hook map).
+- A hook moved by hand needs `tools/post_codegen.py` again (here through `out/discover.ps1`): until then the editor's
+  direct calls (`__imp__sub_8226A608`) skipped it. `tools/hook_bypass_check.py`: 351 hooked addresses, 0 bypassed.
+- The scripted retest did not reach "Mark Area" again: the menus take the stick taps differently from run to run.
