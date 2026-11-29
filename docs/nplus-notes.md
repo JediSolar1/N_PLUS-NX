@@ -115,3 +115,29 @@ the PC captures each one the first time it is created; the captures are the Swit
 - `play1`: the input script `8:A,12:A,15:A,18:A,21:A,24:A` reaches the first level by about 25 s; the ninja runs and
   the timer counts.
 - Shaders: 17 captured (9 vertex, 8 pixel), all translated for deko3d (17 of 17; a 28 KB package).
+
+## Round 2: machine copies and indirect promotions (2026-11-29)
+
+- A 140 s PC gameplay profile (`nfsmw_perfil_pc_desde_s = 30`, `_duracion_s = 140`; the sampler's CSV turned into
+  pc_profile.log by `tools/nplus_pc_profile.py`): 532 guest functions sampled; `tools/pc_hot_bulk.py` took 297 (left out:
+  23 hooked, 208 small, 3 tiny leaves, 1 that the copy tool refuses) into `app/src/cpu/hot/localized_bulk.txt`.
+- census1's indirect census: `tools/indirect_promotions.py` promoted 56 call sites (8 with two or three targets).
+- PC verify (`verify1`, 180 s, menus and the first levels): all 297 copies reached, 39,996,921 calls compared with the
+  generated code, 0 differences; 9.9 M promoted indirect calls, every self-check 0 differences.
+- The Switch NRO (50.0 MB) runs the same in Ryujinx (`emu3`). Package 2.
+- N+ is light on the PC: the game's threads spend about 90 % of their samples waiting. The console decides whether any of
+  this is a gain; no console run yet.
+
+## Multiplayer on the PC (2026-11-29)
+
+`mp3`: Multiplayer from the main menu (the input script's `LSDOWN`), the game-mode menu (Co-op, Co-op MP campaign,
+Race, Survival) and the co-op lobby, drawn right, with player 2's slot asking to join. A scripted two-pad round is not
+done yet: the menus' timing moves from run to run (the presses count from the first input poll, the menu from the
+loading), and `mp4` went into single player. Two pads on the console are the owner's test.
+
+## The guard on ARM (2026-11-29, step 7 f's half and the copies' check)
+
+`app/out/switch-guard` (the copies hooked, their guard forms), `emu_guard1` in Ryujinx (360 s, `banjo_cpu_verify`,
+`banjo_hot_guard_calls = 4000`, `banjo_hot_guard_period = 64`): 267 of the 297 copies reached, 7,670,672 calls compared
+with the generated code, **0 differences** (12 differed once and not when repeated: another thread's store between the
+two runs; 0 NaN-sign-only).
