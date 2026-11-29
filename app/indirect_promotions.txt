@@ -1,1 +1,1 @@
-# katamari-nx: indirect call promotions (none until a PC census of this game)
+# nplus-nx: indirect call promotions (none until a PC census of this game: tools/indirect_promotions.py)

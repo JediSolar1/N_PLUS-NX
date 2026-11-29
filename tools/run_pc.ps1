@@ -10,7 +10,9 @@
 # (a fresh profile: an empty folder); -License N passes --license_mask=N (an XBLA game: 1 the full game, 0 the
 # trial; the SDK's default is 0). Not given: not passed.
 param([int]$Seconds = 90, [string]$Name = "run", [int]$Every = 15, [string]$Extra = "", [switch]$Visible,
-      [string]$Game = "D:/beautifulkatamari/game", [int]$License = -1, [string]$UserData = "")
+      [string]$Game = "D:/Codex/N+/N+_extracted", [int]$License = 1, [string]$UserData = "")
+# nplus-nx (2026-11-29): N+'s extracted game by default, and --license_mask=1 (an XBLA game: the full game, not the
+# trial; the brief and S4ep1-nx's note). -License -1 leaves it out.
 $root = Split-Path -Parent $PSScriptRoot
 $dir = Join-Path $root "app\out\pc"
 $exe = Join-Path $dir "renut.exe"
