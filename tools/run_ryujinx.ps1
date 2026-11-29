@@ -3,7 +3,7 @@
 # system, keys and firmware, not its sdcard) and SD folder sdmc:/switch/nplus-nx; the emulator is the shared
 # G:\Codex\X360-Switch_Porting\tools\ryujinx-banjo-nx-2026-10-21 build unless RYUJINX_EXE names another.
 param([int]$Seconds = 240, [string]$Name = '', [string]$Toml = '',
-      [double]$MinCommitGB = 8, [string]$Build = 'switch-guard', [switch]$NoCopies)
+      [double]$MinCommitGB = 8, [string]$Build = 'switch-guard', [switch]$NoCopies, [switch]$Everyday)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if (!$Name) { $Name = 'emu_' + (Get-Date -Format 'yyyyMMdd_HHmmss') }
@@ -46,6 +46,9 @@ if ($NoCopies) {
     }
     $needGuard = $false
 }
+# nplus-nx (2026-11-29): -Everyday runs the everyday (in-place copies) NRO for the picture and the logs only: no copy is
+# compared there; the guard build's run is the check of the copies.
+if ($Everyday) { $needGuard = $false; Write-Output 'Everyday NRO: the picture and the logs only, no copy checked (use the guard build for that).' }
 if ($needGuard -and ((Select-String -LiteralPath $cache -Pattern '^SASRT_HOT_IN_PLACE:BOOL=ON$' -Quiet) -or
     !(Select-String -LiteralPath $cache -Pattern '^SASRT_HOT_GUARD_FORMS:BOOL=ON$' -Quiet))) {
     throw 'Use a guard build with SASRT_HOT_GUARD_FORMS=ON and SASRT_HOT_IN_PLACE=OFF.'
