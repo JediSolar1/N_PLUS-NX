@@ -96,3 +96,22 @@ allocation size and flags offset.
 `default.xex` holds no shader container: N+ compiles its 13 HLSL effects (`Data0.zip`, `Shaders/*.fx`,
 `globals.inc`) at run time with the statically linked D3DX9, then creates the shaders from that microcode. Renut on
 the PC captures each one the first time it is created; the captures are the Switch package's input.
+
+## The calling convention (2026-11-29, the brief's step 2)
+
+- `tools/cc_entry_census.py`: of 7,056 pointer-reached functions none reads v0 or v32-v63 on entry ("none").
+- `tools/cc_exit_census.py`: 87 of 5,476 indirect call sites read an EXIT_DEAD register after the call, all r0;
+  `tools/cc_exit_reads.py` puts all 322 reads in one form, `twi 31,r0,22`: an unconditional trap (TO = 31) whose
+  operand value does not matter. Value-independent: the base's liveness ABI stays on (no SASRT_REG_LIVENESS_EXIT_ABI=0).
+
+## First runs on the PC (2026-11-29, Renut on Vulkan)
+
+- `boot1`: the device made, D3DX compiled the effects; a worker died a second later in an image decoder's error path
+  (sub_823DA2C0: "r1 mirror" differences, then a call to 0): setjmp / longjmp were missing (now `app/renut_config.toml`).
+- `boot2`: a call to 0 at `0x822F58A8`, the game's inlined SetRenderState through the device's call table at +0x40:
+  Renut filled it from Katamari's state table addresses (d3d_native_state.cpp), now N+'s.
+- `boot3` (120 s, visible window): the main menu over the attract demo (ninja physics, turrets, drones), 133,120 draws,
+  every self-check 0 differences (655 M calls through the r1 mirror, 67,127 stack forwards).
+- `play1`: the input script `8:A,12:A,15:A,18:A,21:A,24:A` reaches the first level by about 25 s; the ninja runs and
+  the timer counts.
+- Shaders: 17 captured (9 vertex, 8 pixel), all translated for deko3d (17 of 17; a 28 KB package).

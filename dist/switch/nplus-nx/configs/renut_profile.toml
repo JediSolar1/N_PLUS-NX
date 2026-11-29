@@ -1,0 +1,64 @@
+# nplus-nx (N+ on the Switch, Renut's renderer on deko3d): renut.toml with the console's sampling CPU profiler on (logs/banjo_profiler.log)
+# Made by tools/make_nplus_tomls.py. Copy it next to nplus-nx.nro as renut.toml (the only toml the NRO reads; its other
+# settings are built in). Credits: reNut's renderer (masterspike52, reuse permitted), the renut_nx_ultimate_base and the
+# ports whose fixes it carries, renut-nx, sa2-nx, NetherSX2_nx, battd_nx, bejeweled3-nx and the zuma ports.
+
+# Samples per pixel of edge smoothing (MSAA): 1 (off, the default), 2 or 4. More gives smoother edges and more GPU work.
+msaa_level = 1
+
+# Frame rate cap: "Off" (the game's own, as on the Xbox 360) or "30".
+frame_cap = "Off"
+
+# Face buttons by position, as on an Xbox pad (bottom = A). false = by letter.
+input_xbox_layout = true
+
+# Single Joy-Cons are held sideways, one per player (local co-op and versus).
+input_joycon_sideways = true
+# With it, a single Joy-Con's stick is turned for the sideways grip.
+input_joycon_sideways_stick = true
+
+# Button mapping for each player: the Switch buttons that press each Xbox button. Empty = default.
+# Buttons: A B X Y L R ZL ZR PLUS MINUS LSTICK RSTICK UP DOWN LEFT RIGHT SL SR NONE. Example: a = "B, ZR"
+
+log_level = "info"
+log_file_writer = true
+banjo_shader_misses = "sdmc:/switch/nplus-nx/shader_misses"
+banjo_stall_watch_seconds = 20
+banjo_cpu_profiler = true
+switch_profile_stacks = true
+
+[input_p1]
+a = ""
+b = ""
+x = ""
+y = ""
+lb = ""
+rb = ""
+lt = ""
+rt = ""
+start = ""
+back = ""
+ls = ""
+rs = ""
+up = ""
+down = ""
+left = ""
+right = ""
+
+[input_p2]
+a = ""
+b = ""
+x = ""
+y = ""
+lb = ""
+rb = ""
+lt = ""
+rt = ""
+start = ""
+back = ""
+ls = ""
+rs = ""
+up = ""
+down = ""
+left = ""
+right = ""
