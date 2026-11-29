@@ -153,13 +153,18 @@ def scratch_codegen(rexglue, d, candidates):
     # overrides.toml) plus the candidates, in one overrides.toml, and a manifest of its own (the real one includes
     # renut_config.toml, whose codegen keys do not move function boundaries).
     entries = []
+    declared = set()
     for path in (os.path.join(APP, 'config', 'renut_funcs.toml'), OVERRIDES):
         if os.path.exists(path):
             text = open(path).read()
             m = re.search(r'^\[functions\]\s*$', text, re.M)
             if m:
                 entries.append(text[m.end():])
-    body = ''.join(f'"0x{a:08X}" = {{ }}\n' for a in sorted(candidates))
+                declared.update(int(x, 16) for x in re.findall(r'^"0x([0-9A-Fa-f]{8})"\s*=', text[m.end():], re.M))
+    # nplus-nx (2026-11-29): a candidate already declared (overrides.toml edited after the last code generation, so the
+    # generated tree still shows its gap) was written twice and the scratch codegen stopped on the duplicate key
+    # ("cannot redefine existing table"): every candidate then came back "no code".
+    body = ''.join(f'"0x{a:08X}" = {{ }}\n' for a in sorted(candidates) if a not in declared)
     open(os.path.join(d, 'overrides.toml'), 'w').write('[functions]\n' + body + '\n'.join(entries))
     game = os.path.realpath(os.path.join(APP, 'assets')).replace('\\', '/')
     man = ('[project]\nsdk_version = "0.10.0"\nname = "renut"\n\n[entrypoint]\n'
