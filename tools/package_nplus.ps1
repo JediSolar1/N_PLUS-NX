@@ -20,7 +20,8 @@ $elf = Join-Path $bdir "renut"
 if (-not (Test-Path -LiteralPath $nro)) { throw "no NRO at $nro" }
 $sha = (git -C $root rev-parse HEAD).Trim()
 $dirty = @(git -C $root status --porcelain)
-$hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($nro))).Replace('-', '').ToLower()
+# Windows PowerShell 5 has no SHA256.HashData (and no Get-FileHash when started from pwsh 7): .NET's ComputeHash.
+$hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($nro))).Replace('-', '').ToLower()
 $stamp = (Get-Item -LiteralPath $nro).LastWriteTime.ToString('yyyyMMdd_HHmm')
 $out = Join-Path 'D:\Codex\N+\Archive' "${stamp}_${Kind}_$($hash.Substring(0,12))"
 if (Test-Path -LiteralPath $out) { Write-Output "already packaged: $out" } else {
@@ -38,7 +39,7 @@ if (Test-Path -LiteralPath $out) { Write-Output "already packaged: $out" } else 
     $readme = $readme.Replace('{BUILT}', (Get-Item -LiteralPath $nro).LastWriteTime.ToString('yyyy-MM-dd HH:mm')).
         Replace('{KIND}', $Kind).Replace('{COMMIT}', $sha).Replace('{SHA256}', $hash).
         Replace('{DIRTY}', $(if ($dirty) { ($dirty -join "`n    ") } else { 'none' })).Replace('{NOTE}', $Note)
-    Set-Content -LiteralPath (Join-Path $out 'README.txt') -Value $readme -Encoding utf8NoBOM
+    [IO.File]::WriteAllText((Join-Path $out 'README.txt'), $readme, (New-Object Text.UTF8Encoding($false)))
     Write-Output "packaged: $out"
 }
 foreach ($t in @('D:\Codex\N+\sd_folder\switch\nplus-nx', 'D:\Codex\N+\sd\switch\nplus-nx')) {
