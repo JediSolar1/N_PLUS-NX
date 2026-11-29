@@ -1,0 +1,47 @@
+{
+  "version": "0.1.0",
+  "builds": [
+    {
+      "edition": "Xbox Live Arcade package",
+      "xex_sha256": "ebeb5652d9de8264df228aac16136d5f0aec5cb91310de0c406982af29a43f5e",
+      "nro": "nplus-nx.nro",
+      "nro_sha256": "c80271bbd449bbc1c7b8a6fbb1c7802b6f5c48f2f89dbe3c9c91b593280777c1",
+      "game_files": {
+        "Achievement_01.png": 7222,
+        "Achievement_02.png": 6746,
+        "Achievement_03.png": 5683,
+        "Achievement_04.png": 5686,
+        "Achievement_05.png": 12130,
+        "Achievement_06.png": 9318,
+        "Achievement_07.png": 5120,
+        "Achievement_08.png": 6779,
+        "Achievement_09.png": 3425,
+        "Achievement_10.png": 9535,
+        "Achievement_11.png": 7879,
+        "Achievement_12.png": 11990,
+        "ArcadeInfo.xml": 6560,
+        "CERO_B.png": 7221,
+        "Data0.zip": 2279864,
+        "Data1.zip": 8074789,
+        "default.xex": 2891776,
+        "ESRB_E10.PNG": 1506,
+        "GameMarketplace.png": 24225,
+        "GamerPic_01_Large.png": 2268,
+        "GamerPic_01_Small.png": 1113,
+        "KMRB_12.PNG": 4529,
+        "OFLC_AU_A.png": 710,
+        "PEGI_3P.png": 14168,
+        "PEGI_4P.png": 14094,
+        "TitleImage.png": 3342,
+        "USK_12.png": 5799
+      },
+      "files": [
+        {
+          "path": "renut.toml",
+          "source": "renut.toml",
+          "sha256": "8a7f66151a9d6f33d8b6fc146d0742f42b5536d9c6671e400353e29c8bd8d94b"
+        }
+      ]
+    }
+  ]
+}

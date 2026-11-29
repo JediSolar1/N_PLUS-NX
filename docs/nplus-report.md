@@ -55,7 +55,7 @@ and notes for docs/xdk-notes.md (N+'s device layout, the LTCG forms, the guest d
 
 ## Needs the owner's decision
 
-- The console run: the word, and which console (the brief: 192.168.52.25 via switch_remote.py; the MCP server is at .106).
+- The console run: the word, and which of the two consoles on the network (the brief's, through switch_remote.py, or the one with the MCP server).
 - MSAA: the base's 1 (off) ships; N+'s own count is the owner's choice.
 - Relaxed floats (changes the picture).
 - Whether the installer page is published at all (its release holds the NRO).

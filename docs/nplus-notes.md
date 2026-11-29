@@ -141,3 +141,11 @@ loading), and `mp4` went into single player. Two pads on the console are the own
 `banjo_hot_guard_calls = 4000`, `banjo_hot_guard_period = 64`): 267 of the 297 copies reached, 7,670,672 calls compared
 with the generated code, **0 differences** (12 differed once and not when repeated: another thread's store between the
 two runs; 0 NaN-sign-only).
+
+## The register diet: not taken (2026-11-29)
+
+`tools/non_argument_audit.py app/generated --noreturn=824836B0` on the tree without the options reports ENTRY 16,464 and
+RET 6,001 functions (almost all r0 around the save / restore helpers, e.g. `__imp__sub_82387470`), far more than
+Katamari's 6,595 / 14: N+'s tree needs the audit read properly (which of these are the helpers' own r0 and r12
+traffic) before non_argument_as_local, and read_before_write.py on a tree generated with non_volatile_as_local before
+that option. Left for after the console's first profile shows how much the helpers cost on the A57.

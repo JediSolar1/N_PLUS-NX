@@ -1,0 +1,63 @@
+# NPlus-nx: publishes the web installer (installer/) to GitHub Pages.
+# Ready for when the repository is public: the deploy job runs only on a public repository (a private repository's
+# runs stop at the check and deploy nothing). One-time setup by the owner: Settings > Pages > Source = "GitHub
+# Actions". No secrets are used: the site is static files only (the page builds the package in the player's browser
+# from the player's own game files).
+#
+# The NRO is not in the repository (release/*.nro is ignored: it holds the recompiled game code). Until the owner
+# decides how players get it, the page's release list names it by its SHA-256 (installer/release/manifest.json) and
+# the deploy leaves it out.
+name: Installer page
+
+on:
+  push:
+    branches: [main]
+    paths: ['installer/**', '.github/workflows/installer-pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      public: ${{ steps.vis.outputs.public }}
+    steps:
+      - id: vis
+        run: echo "public=${{ github.event.repository.private == false }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: game.json and the release manifest parse
+        run: |
+          python -c "import json; json.load(open('installer/game.json')); json.load(open('installer/release/manifest.json'))"
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.public == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The site folder (the installer without its tests and tools)
+        run: |
+          mkdir _site
+          cp -r installer/. _site/
+          rm -rf _site/test _site/tools _site/wasm/src
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

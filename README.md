@@ -1,4 +1,84 @@
-<h1 align=center>renut_nx_ultimate_base</h1>
+# NPlus-nx
+
+N+ (Xbox 360, Xbox Live Arcade, title `5841085C`) as a static recompilation for the Nintendo Switch, with a Windows
+Vulkan build as the development and reference platform. The Switch build draws with Renut's Direct3D-level renderer
+on plume's deko3d backend; NVK is not linked.
+
+**This repository holds no game files and nothing made from them.** You supply your own copy of the game, extracted
+from its LIVE package; the code generator, the shader translator and the builds run on your computer. See
+[docs/local-inputs.md](docs/local-inputs.md).
+
+## Status (2026-11-29)
+
+Work in progress. Not a release.
+
+| Path | State | Evidence |
+| --- | --- | --- |
+| PC, Renut on Vulkan | Main menu over the attract demo, the single-player menus and the first levels (running, jumping, gold, the timer, death and retry), the multiplayer game-mode menu and the co-op lobby; no error line | runs `boot3`, `play1`, `mp3` ([docs/testing.md](docs/testing.md)) |
+| Switch NRO in Ryujinx | The same menus and gameplay at 1080 lines docked, no error in 300 s runs; the guard build compares the machine copies with the generated code: 0 differences | runs `emu2`, `emu3`, `emu_guard1` |
+| Switch NRO on a console | Not run yet | |
+| Machine copies of hot functions | 297 from a PC gameplay profile; PC verify (40 M calls) and the ARM guard (7.7 M calls): 0 differences | [docs/nplus-notes.md](docs/nplus-notes.md) |
+| Not-exact census | CG-13 (one flush mode) clean; the near-exact counters, float copies and delta chain in [docs/nplus-near-exact.md](docs/nplus-near-exact.md) | run `census1` |
+| Web installer | [installer/](installer/): the page makes the SD package from the player's own game files; published by [.github/workflows/installer-pages.yml](.github/workflows/installer-pages.yml) once the repository is public | |
+| Performance, PGO, release package | Not measured on a console | |
+
+Open faults and their next steps: [docs/known-issues.md](docs/known-issues.md).
+
+## Start here
+
+| You want to | Read |
+| --- | --- |
+| Understand the port | [docs/nplus-notes.md](docs/nplus-notes.md): the game, the code generation, Renut's hooks at XDK 2.0.6274 (LTCG), the device layout, every address the renderer depends on |
+| Build it | [BUILDING.md](BUILDING.md) |
+| Supply the game and other local inputs | [docs/local-inputs.md](docs/local-inputs.md) |
+| Test or verify a change | [docs/testing.md](docs/testing.md) |
+| Pick up a fault | [docs/known-issues.md](docs/known-issues.md) |
+| Contribute, including optimisation work | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Work on it as an AI agent | [AGENTS.md](AGENTS.md) |
+| See the chronological log and the report | [docs/nplus-progress.md](docs/nplus-progress.md), [docs/nplus-report.md](docs/nplus-report.md) |
+| Check licences and where each part came from | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), the base's description below |
+
+## Quick start
+
+```bat
+rem 1. Extract your LIVE package beside the repository and link it in (it must contain default.xex, Data0.zip, Data1.zip).
+python tools\stfs_extract.py <your package> ..\N+_extracted
+mklink /J app\assets ..\N+_extracted
+rem 2. Check that it is the executable this port was made for.
+python tools\xex_info.py app\assets\default.xex
+rem 3. Generate, post-process, build and run the PC reference build: BUILDING.md.
+```
+
+The guest executable must be version 0.0.1.4 (base 0.0.1.4: no title update) built with XDK 2.0.6274, SHA-256
+`ebeb5652d9de8264df228aac16136d5f0aec5cb91310de0c406982af29a43f5e`. Every address in this port belongs to that file
+and to no other build of the game.
+
+## How it fits together
+
+`default.xex` (PowerPC) goes through the ReXGlue code generator (`sdk/`) and the post-codegen passes
+(`tools/post_codegen.py`) into `app/generated`, one C++ function per guest function. The SDK replaces the Xbox
+kernel, file system, audio, video and input, with a Horizon layer on the Switch. Renut (`app/src/renut_engine/gpu`)
+replaces the game's whole Direct3D library through hooks bound to this executable's functions
+(`tools/renut_hook_map_nplus.txt`, applied by `tools/nplus_hook_remap.py`) and draws through plume (deko3d on the
+Switch, Vulkan on the PC). N+ compiles its 13 HLSL effects at run time with D3DX; Renut captures the 17 shaders they
+make on the PC, and the Switch build carries them translated by XenosRecomp, SPIRV-Cross and uam.
+
+N+'s Direct3D is XDK 2.0.6274's, linked with link-time code generation: Direct3D_CreateDevice, BeginTiling, EndTiling
+and CreateVertexBuffer take fewer arguments than their documented forms, and get small adapters
+([docs/nplus-notes.md](docs/nplus-notes.md), "Renut's renderer at N+'s addresses").
+
+## Credits and licence
+
+Renut's renderer (reNut and masterspike52, reused with the author's permission), the ReXGlue SDK and Xenia, the
+ultimate base and every port whose fixes it carries, renut-nx, sa2-nx, NetherSX2_nx, battd_nx, bejeweled3-nx and the
+Zuma ports, and burnout-nx (its build route for SPIR-V through RenderDoc's DirectX Shader Compiler, its emulator run
+script). Source is GPL-3.0 ([LICENSE](LICENSE)); the SDK keeps BSD-3-Clause and XenosRecomp MIT
+([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). N+ is a trademark of its owners. Not affiliated with them,
+Microsoft or Nintendo.
+
+The base's own description is kept below. Its statements about Beautiful Katamari do not describe this port.
+
+<h2 align=center>Ultimate base provenance</h2>
 
 <p align=center>The Renut renderer for Nintendo Switch ports of Xbox 360 games, with every universal fix and optimisation of the ports so far in one place.</p>
 
