@@ -1,75 +1,101 @@
-# katamari-nx: one emulator run of the NRO in the user's patched Ryubing with this port's own data folder
-# (docs/porting-start-here.md of banjo-nx: "Build and test essentials"). Started minimised; refuses to start while any
-# Ryujinx runs or when the free commit memory is under -MinCommitGB; stops only the process it started.
-#   powershell -File tools/run_ryujinx.ps1 -Seconds 300 -Name emu1 [-Toml <a katamari.toml with test keys>]
-# renut-ultimate (2026-11-07): its own data folder (ryu-data\renut-ultimate, made from katamari-nx's), and the NRO of
-# app\out\<-Build> copied to its SD at each run (katamari-nx's folder and NRO are left alone).
-param([int]$Seconds = 240, [string]$Name = "emu", [string]$Toml = "", [double]$MinCommitGB = 12, [string]$Build = "switch")
+# One isolated N+ (NPlus-nx) emulator correctness run. Never judge performance here.
+# nplus-nx (2026-11-29): burnout-nx's run_ryujinx.ps1 with N+'s data folder (%APPDATA%\Ryujinx\nplus: burnout's
+# system, keys and firmware, not its sdcard) and SD folder sdmc:/switch/nplus-nx; the emulator is the shared
+# G:\Codex\X360-Switch_Porting\tools\ryujinx-banjo-nx-2026-10-21 build unless RYUJINX_EXE names another.
+param([int]$Seconds = 240, [string]$Name = '', [string]$Toml = '',
+      [double]$MinCommitGB = 8, [string]$Build = 'switch-guard', [switch]$NoCopies)
+$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$ryu = "D:\New folder\Ryubing-src\ryubing\build\Ryujinx.exe"
-$data = "D:\New folder\ryu-data\renut-ultimate"
-# Ryujinx starts an NRO without argv: the app then takes REX_SWITCH_FALLBACK_EXE (app/CMakeLists.txt) as its own path.
-$sd = Join-Path $data "sdcard\switch\katamari-nx"
-$nro = Join-Path $sd "katamari-nx.nro"
-$out = Join-Path $root "out\emu_runs\$Name"
-if (Get-Process -Name Ryujinx -ErrorAction SilentlyContinue) { Write-Output "a Ryujinx is running (another port's?): not starting"; exit 2 }
-$os = Get-CimInstance Win32_OperatingSystem
-$freeCommit = ($os.TotalVirtualMemorySize - ($os.TotalVirtualMemorySize - $os.FreeVirtualMemory)) / 1MB
-if ($freeCommit -lt $MinCommitGB) { Write-Output ("free commit memory {0:N1} GB < {1} GB: not starting" -f $freeCommit, $MinCommitGB); exit 3 }
-$built = Join-Path $root "app\out\$Build\renut.nro"
-if (-not (Test-Path $built)) { Write-Output "no NRO at $built"; exit 4 }
-Copy-Item $built $nro -Force
-# ilomilo-nx (2026-11-25; renut-ultimate port 291): the SD's own toml is put back after the run.
-$sdToml = Join-Path $sd "katamari.toml"
-$savedToml = Join-Path $root "out\emu_sd_toml_saved.toml"
-if ($Toml) { if (Test-Path $sdToml) { Copy-Item $sdToml $savedToml -Force } else { Remove-Item $savedToml -ErrorAction SilentlyContinue }; Copy-Item $Toml $sdToml -Force }
-# renut-ultimate (2026-11-11, port 78; sasrt-nx's idea 27): an NRO without the copies' guard forms (the everyday and
-# release builds) calls every native copy directly whatever the toml's guard keys say: say so before the run.
-$cache = Join-Path $root "app\out\$Build\CMakeCache.txt"
-# renut-ultimate (2026-11-11, port 81; sasrt-nx's machine copies in place): an NRO with the copies in place (the
-# everyday and release builds) reads no copy's key and runs no guard, no counting form and no A/B target 70.
-$inPlace = (Test-Path $cache) -and (Select-String -Path $cache -Pattern '^SASRT_HOT_IN_PLACE:BOOL=(ON|1|TRUE|YES|Y)$' -Quiet)
-if ($Toml -and $inPlace -and
-    (Select-String -Path $Toml -Pattern ('^\s*(banjo_hot_guard_calls|banjo_hot_guard_period)\s*=\s*[1-9]|' +
-        '^\s*(banjo_cpu_verify|banjo_hot_count)\s*=\s*true|^\s*banjo_cpu_native_\w+\s*=\s*false|' +
-        '^\s*banjo_renut_ab_targets?\s*=.*\b70\b') -Quiet)) {
-    Write-Output ("note: app\out\$Build has the copies in place (SASRT_HOT_IN_PLACE ON): the toml's copy keys, guard / " +
-                  "verify keys, banjo_hot_count and A/B target 70 do nothing there (tools\build_switch_guard.bat, then " +
-                  "-Build switch-guard)")
+if (!$Name) { $Name = 'emu_' + (Get-Date -Format 'yyyyMMdd_HHmmss') }
+if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9_.-]*$' -or $Build -notmatch '^[A-Za-z0-9_-]+$') {
+    throw 'Use a simple run name and build-folder name.'
 }
-if ($Toml -and -not $inPlace -and (Test-Path $cache) -and
-    (Select-String -Path $cache -Pattern '^SASRT_HOT_GUARD_FORMS:BOOL=(OFF|0|FALSE|NO|N)$' -Quiet) -and
-    (Select-String -Path $Toml -Pattern '^\s*(banjo_hot_guard_calls|banjo_hot_guard_period)\s*=\s*[1-9]|^\s*banjo_cpu_verify\s*=\s*true' -Quiet)) {
-    Write-Output ("note: app\out\$Build has no guard forms (SASRT_HOT_GUARD_FORMS OFF): the toml's guard / verify " +
-                  "keys check no native copy (tools\build_switch_guard.bat, then -Build switch-guard)")
+if ($MinCommitGB -lt 8) { throw 'At least 8 GiB free commit is required.' }
+# burnout-nx (2026-11-24): RYUJINX_EXE names the emulator; else the workspace's tools folder, else beside the repository.
+$work = Split-Path -Parent $root
+$ryu = if ($env:RYUJINX_EXE) { $env:RYUJINX_EXE } else {
+    @('G:/Codex/X360-Switch_Porting/tools/ryujinx-banjo-nx-2026-10-21/build/Ryujinx.exe') |
+        Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1 }
+if (-not $ryu) { throw 'Ryujinx.exe not found: set RYUJINX_EXE.' }
+$data = Join-Path $env:APPDATA 'Ryujinx/nplus'
+$sd = Join-Path $data 'sdcard/switch/nplus-nx'
+$nro = Join-Path $sd 'nplus-nx.nro'
+$config = Join-Path $sd 'renut.toml'
+$out = Join-Path $root "out/emu_runs/$Name"
+$built = Join-Path $root "app/out/$Build/renut.nro"
+$cache = Join-Path $root "app/out/$Build/CMakeCache.txt"
+function Get-ActiveBuild {
+    Get-Process -Name ninja,make,cmake,clang,'clang++',clang-cl,cl,cc1,cc1plus,aarch64-none-elf-gcc,aarch64-none-elf-g++ -ErrorAction SilentlyContinue
 }
-New-Item -ItemType Directory -Force $out | Out-Null
-$logs = Join-Path $sd "logs"
-if (Test-Path $logs) { Remove-Item -Recurse -Force $logs }
-# ilomilo-nx (2026-11-25, its handoff 4; renut-ultimate port 291): in Ryujinx the NRO has no usable argv[0], so the
-# rexglue log folder (logs/rex next to the NRO, switch_crash_hooks.c) is never set and those logs (the stall
-# watchdog's and CPU sampler's banjo_profiler.log, rex_profile.log, rex_stderr.log, a crash's rex_crash.log; the
-# watchdog's trigger file stall_dump) are written in the working folder, the SD's /switch/: cleared before the
-# run, collected into the run's folder after.
-$swRoot = Split-Path -Parent $sd
-$rexLogs = @("banjo_profiler.log", "rex_profile.log", "rex_stderr.log", "rex_crash.log", "stall_dump")
-foreach ($f in $rexLogs) { $p0 = Join-Path $swRoot $f; if (Test-Path $p0) { Remove-Item -Force $p0 } }
-$env:DOTNET_ROOT = "D:\New folder\dotnet10"
-# katamari-nx (2026-10-31): the run's own start time ($p.StartTime filtered nothing: every run copied every capture
-# the SD had ever kept, ~800 MB a run, 19 GB in out/emu_runs).
+if (Get-Process -Name Ryujinx -ErrorAction SilentlyContinue) { throw 'A Ryujinx process already runs.' }
+if (Get-ActiveBuild) { throw 'A build is active; emulator run refused.' }
+$freeCommit = (Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory / 1MB
+if ($freeCommit -lt $MinCommitGB) { throw "Free commit $freeCommit GiB is below $MinCommitGB GiB." }
+if (!(Test-Path -LiteralPath $ryu) -or !(Test-Path -LiteralPath $built)) { throw 'Missing emulator or NRO.' }
+if (Test-Path -LiteralPath $out) { throw 'Run output already exists; choose a new name.' }
+if (!$Toml -or !(Test-Path -LiteralPath $Toml)) { throw 'Supply the complete verification TOML for this run.' }
+# burnout-nx (2026-11-22): -NoCopies allows a build without the guard forms ONLY while the port has no localized copy
+# and no hand native at all (the three lists hold comments only): there is then nothing for a guard to compare, and a
+# boot-log run of the everyday build says the same as the guard build's would. With any copy listed it throws.
+$needGuard = $true
+if ($NoCopies) {
+    foreach ($list in 'localized.txt', 'localized_bulk.txt', 'hand.txt') {
+        $entries = Get-Content -LiteralPath (Join-Path $root "app/src/cpu/hot/$list") |
+            Where-Object { $_.Trim() -and $_.Trim() -notmatch '^#' }
+        if ($entries) { throw "-NoCopies refused: $list names copies. Use the guard build." }
+    }
+    $needGuard = $false
+}
+if ($needGuard -and ((Select-String -LiteralPath $cache -Pattern '^SASRT_HOT_IN_PLACE:BOOL=ON$' -Quiet) -or
+    !(Select-String -LiteralPath $cache -Pattern '^SASRT_HOT_GUARD_FORMS:BOOL=ON$' -Quiet))) {
+    throw 'Use a guard build with SASRT_HOT_GUARD_FORMS=ON and SASRT_HOT_IN_PLACE=OFF.'
+}
+if ((Get-PSDrive -Name ([IO.Path]::GetPathRoot($root).Substring(0,1))).Free -lt 1GB) {
+    throw 'Less than 1 GiB disk space; do not start captures.'
+}
+New-Item -ItemType Directory -Force $sd | Out-Null
+New-Item -ItemType Directory $out | Out-Null
+$hadConfig = Test-Path -LiteralPath $config
+$original = $null
+if ($hadConfig) { $original = [IO.File]::ReadAllBytes($config) }
+$p = $null
 $started = Get-Date
-$p = Start-Process -FilePath $ryu -ArgumentList @("-r", "`"$data`"", "`"$nro`"") -PassThru -WindowStyle Minimized `
-     -RedirectStandardOutput (Join-Path $out "ryujinx_stdout.txt") -RedirectStandardError (Join-Path $out "ryujinx_stderr.txt")
-Write-Output ("started Ryujinx pid {0} (free commit {1:N1} GB)" -f $p.Id, $freeCommit)
-$deadline = (Get-Date).AddSeconds($Seconds)
-while ((Get-Date) -lt $deadline -and -not $p.HasExited) { Start-Sleep -Seconds 3 }
-if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; Write-Output "stopped pid $($p.Id) after $Seconds s" }
-else { Write-Output "Ryujinx exited by itself (code $($p.ExitCode))" }
-Start-Sleep -Seconds 2
-if (Test-Path $logs) { Copy-Item -Recurse $logs (Join-Path $out "logs") -Force }
-foreach ($f in $rexLogs) { $p0 = Join-Path $swRoot $f; if (Test-Path $p0) { Copy-Item $p0 (Join-Path $out $f) -Force } }
-if ($Toml) { if (Test-Path $savedToml) { Copy-Item $savedToml $sdToml -Force; Remove-Item $savedToml } else { Remove-Item $sdToml -ErrorAction SilentlyContinue }; Write-Output "the SD's toml put back" }
-# This run's captures move out of the SD (the SD's folder no longer grows); older ones there are left alone.
-Get-ChildItem $sd -Filter "*.png" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $started } |
-    Move-Item -Destination $out -Force
-Get-ChildItem $out -Recurse | Select-Object FullName, Length
+$logs = Join-Path $sd 'logs'
+try {
+    # Archive only this port's log directory, never delete logs or traverse game_root.
+    if (Test-Path -LiteralPath $logs) {
+        $item = Get-Item -LiteralPath $logs
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Refusing a linked logs directory.' }
+        $resolved = [IO.Path]::GetFullPath($logs)
+        if (!$resolved.StartsWith([IO.Path]::GetFullPath($sd) + [IO.Path]::DirectorySeparatorChar,
+                                  [StringComparison]::OrdinalIgnoreCase)) { throw 'Logs path escaped port SD.' }
+        Move-Item -LiteralPath $resolved -Destination (Join-Path $out 'previous_sd_logs')
+    }
+    Copy-Item -LiteralPath $built -Destination $nro -Force
+    Copy-Item -LiteralPath $Toml -Destination $config -Force
+    Copy-Item -LiteralPath $Toml -Destination (Join-Path $out 'run.toml')
+    $p = Start-Process -FilePath $ryu -ArgumentList @('-r', "`"$data`"", "`"$nro`"") -PassThru -WindowStyle Hidden `
+        -RedirectStandardOutput (Join-Path $out 'ryujinx_stdout.txt') `
+        -RedirectStandardError (Join-Path $out 'ryujinx_stderr.txt')
+    Write-Output "Started own Ryujinx PID $($p.Id), free commit $freeCommit GiB."
+    $deadline = $started.AddSeconds($Seconds)
+    while ((Get-Date) -lt $deadline -and !$p.HasExited) {
+        Start-Sleep -Seconds 2
+        if (Get-ActiveBuild) {
+            'VOID: another session began compiling during this run.' | Set-Content (Join-Path $out 'VOID.txt')
+            break
+        }
+    }
+} finally {
+    if ($p -and !$p.HasExited) { Stop-Process -Id $p.Id -Force; $p.WaitForExit() }
+    if ($hadConfig) { [IO.File]::WriteAllBytes($config, $original) }
+    elseif (Test-Path -LiteralPath $config) { Remove-Item -LiteralPath $config }
+    if (Test-Path -LiteralPath $logs) { Copy-Item -LiteralPath $logs -Destination (Join-Path $out 'logs') -Recurse }
+    # Copy only known capture directories, without following the game-data junction.
+    foreach ($folder in @($sd, (Join-Path $sd 'capturas'))) {
+        Get-ChildItem -LiteralPath $folder -Filter '*.png' -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -ge $started } |
+            Copy-Item -Destination $out -Force
+    }
+}
+Write-Output "Run saved to $out; SD TOML restored."

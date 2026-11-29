@@ -25,6 +25,7 @@ def main():
     ap = argparse.ArgumentParser()
     for k in ('dxc', 'spirv-cross', 'uam', 'profile', 'stem', 'src', 'out'):
         ap.add_argument('--' + k, required=True)
+    ap.add_argument('--dxc-dll', default='')
     a = ap.parse_args()
     kind = a.profile[:2]
     if kind not in STAGES:
@@ -34,9 +35,16 @@ def main():
         spv = os.path.join(tmp, a.stem + '.spv')
         vk = os.path.join(tmp, a.stem + '.vk.glsl')
         dksh = os.path.join(tmp, a.stem + '.dksh')
-        r = subprocess.run([a.dxc, '-T', a.profile, '-E', 'main', '-HV', '2021', '-all-resources-bound',
-                            '-Wno-ignored-attributes', '-spirv', '-fvk-use-dx-layout', '-DBANJO_DEKO3D', a.src, '-Fo', spv],
-                           capture_output=True, text=True)
+        dxc_args = ['-T', a.profile, '-E', 'main', '-HV', '2021', '-all-resources-bound',
+                    '-Wno-ignored-attributes', '-spirv', '-fvk-use-dx-layout', '-DBANJO_DEKO3D']
+        if a.dxc_dll:
+            # burnout-nx (2026-11-22): a dxc.exe without SPIR-V (the Windows SDK's): the library's API instead
+            # (tools/dxc_spirv_api.py, with a dxcompiler.dll that has it).
+            api = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dxc_spirv_api.py')
+            command = [sys.executable, api, '--dll', a.dxc_dll] + dxc_args + ['-Fo', spv, a.src]
+        else:
+            command = [a.dxc] + dxc_args + [a.src, '-Fo', spv]
+        r = subprocess.run(command, capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit(f'deko3d_host_shader: DXC failed for {a.src}:\n{r.stdout}{r.stderr}')
         r = subprocess.run([a.spirv_cross, spv, '--version', '460', '--vulkan-semantics', '--relax-nan-checks',

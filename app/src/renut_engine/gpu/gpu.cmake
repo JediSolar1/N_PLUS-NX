@@ -77,6 +77,14 @@ endif()
 # renut_host_shader(<target> <stem> <profile>) compiles gpu/shaders/host/<stem>.hlsl
 # to SPIR-V (always) and DXIL (Windows), as headers exposing
 # g_<stem>_spirv / g_<stem>_dxil.
+# nplus-nx (2026-11-29, burnout-nx's 2026-11-22 change): a dxc.exe without SPIR-V code generation rejects -spirv;
+# with RENUT_DXC_SPIRV_DLL set to a dxcompiler.dll that has it (RenderDoc 1.46's plugins/d3d12 copy) the SPIR-V
+# headers come from that library's API (tools/dxc_spirv_api.py); DXIL stays with dxc.exe.
+set(RENUT_DXC_SPIRV_DLL "" CACHE FILEPATH
+    "A dxcompiler.dll with SPIR-V code generation, used through its API when dxc.exe has none (tools/dxc_spirv_api.py)")
+if(RENUT_DXC_SPIRV_DLL)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+endif()
 function(renut_host_shader TARGET STEM PROFILE)
     set(src "${RENUT_GPU_DIR}/shaders/host/${STEM}.hlsl")
     file(GLOB host_includes "${RENUT_GPU_DIR}/shaders/host/*.hlsli")
@@ -100,10 +108,15 @@ function(renut_host_shader TARGET STEM PROFILE)
             endif()
         endif()
         set(out "${RENUT_GPU_GEN_DIR}/host_shaders/${STEM}.${fmt}.h")
+        set(dxc_command ${RENUT_DXC})
+        if(fmt STREQUAL "spirv" AND RENUT_DXC_SPIRV_DLL)
+            set(dxc_command "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/../tools/dxc_spirv_api.py"
+                            --dll "${RENUT_DXC_SPIRV_DLL}")
+        endif()
         add_custom_command(
             OUTPUT "${out}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${RENUT_GPU_GEN_DIR}/host_shaders"
-            COMMAND ${RENUT_DXC} -T ${PROFILE} -E main -HV 2021 -all-resources-bound
+            COMMAND ${dxc_command} -T ${PROFILE} -E main -HV 2021 -all-resources-bound
                     -Wno-ignored-attributes ${format_args}
                     -Fh "${out}" -Vn g_${STEM}_${fmt} "${src}"
             DEPENDS "${src}" ${host_includes}
@@ -122,6 +135,7 @@ function(renut_host_shader TARGET STEM PROFILE)
             COMMAND ${CMAKE_COMMAND} -E make_directory "${RENUT_GPU_GEN_DIR}/host_shaders"
             COMMAND "${PYTHON_EXECUTABLE}" "${tool}" --dxc ${RENUT_DXC} --spirv-cross "${BANJO_DEKO3D_SPIRV_CROSS}"
                     --uam "${BANJO_DEKO3D_UAM}" --profile ${PROFILE} --stem ${STEM} --src "${src}" --out "${out}"
+                    --dxc-dll "${RENUT_DXC_SPIRV_DLL}"
             DEPENDS "${src}" ${host_includes} "${tool}" "${CMAKE_SOURCE_DIR}/../tools/deko3d_glsl.py"
             COMMENT "Compiling host shader ${STEM}.hlsl (${PROFILE}, deko3d)"
             VERBATIM)

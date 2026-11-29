@@ -750,8 +750,8 @@ constexpr SamplerStateFn kSamplerStateFns[kSamplerStates] = {
 };
 
 // N&B's state tables: {getter, setter, default} per state.
-constexpr u32 kRenderStateTable = 0x82AD8E48;  // katamari-nx: 0x82D8A948->0x82AD8E48
-constexpr u32 kSamplerStateTable = 0x82AD9308;  // katamari-nx: 0x82D8AE28->0x82AD9308
+constexpr u32 kRenderStateTable = 0x8274D980;  // katamari-nx: 0x82D8A948->0x82AD8E48; nplus-nx: 0x8274D980 (tools/nplus_state_tables.py, 101 records)
+constexpr u32 kSamplerStateTable = 0x8274DE40;  // katamari-nx: 0x82D8AE28->0x82AD9308; nplus-nx: 0x8274DE40 (20 records)
 constexpr u32 kTextureSamplers = 26;
 
 u32 TableWord(u32 table, u32 index, u32 field) {
@@ -1564,7 +1564,7 @@ namespace {
 
 // Per D3DFORMAT (low 6 bits) its format description; 0xF00 marks a float
 // depth format (word_82005200).
-constexpr u32 kFormatTable = 0x820FA9D0;  // katamari-nx: 0x82005200->0x820FA9D0
+constexpr u32 kFormatTable = 0x82086688;  // katamari-nx: 0x82005200->0x820FA9D0; nplus-nx: 0x82086688
 // The register packets between RB_COPY_CONTROL and RB_COPY_DEST_INFO.
 constexpr u32 kCopyControl = 0x2A18;
 constexpr u32 kCopyDestInfo = 0x2A24;

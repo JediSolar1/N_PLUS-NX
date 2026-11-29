@@ -32,6 +32,14 @@ fp_moves_modeless = true
 # (tools/read_before_write.py, tools/non_argument_audit.py on a tree generated with them; docs/katamari-notes.md,
 # "Codegen options", has the method). Katamari's keep lists and setjmp / longjmp addresses were that game's.
 
+# setjmp / longjmp (peggle2-nx's method, by shape; tools/ppc_dis.py; 2026-11-29, the first PC boot's "r1 mirror"
+# differences and a call to 0 inside an image decoder's error path, sub_823DA2C0, showed they were missing): setjmp
+# 0x824839D0 checks a hook word (`lis r4,0x8278; lwz r0,-14580(r4); bnectr`), then saves f14-f31 and r13-r31 into the
+# buffer at r3 (`stfd f14,0(r3)` ... `std r13,152(r3)`), 12 callers; longjmp 0x824836B0 reloads them (`mr r7,r3` ...
+# `lfd f14,0(r7)`), 16 callers.
+setjmp_address = 0x824839D0
+longjmp_address = 0x824836B0
+
 project_name = "renut"
 file_path = "assets/default.xex"
 out_directory_path = "generated"
