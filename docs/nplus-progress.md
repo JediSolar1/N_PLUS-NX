@@ -29,3 +29,17 @@ Times are UTC. The findings are in [nplus-notes.md](nplus-notes.md).
 - 07:34 First PC boot (out/pc_runs/boot1): the device made by the CreateDevice adapter, D3DX compiled the effects, 18
   shaders captured; a second later a worker thread died ("r1 mirror" differences, then a call to 0 in sub_823DA2C0's
   error path). setjmp 0x824839D0 / longjmp 0x824836B0 found by shape and added to the codegen config.
+- 08:05 boot2: a call to 0 through the device's state-call table (Renut filled it from Katamari's state tables); fixed.
+- 08:06 boot3: the main menu over the attract demo, 120 s, no error; play1 reaches the first level by script.
+- 08:15 The Switch shader package: 17 of 17 captured shaders compiled (28 KB).
+- 08:20 cc_entry_census "none"; cc_exit_census's 322 reads all `twi 31,r0,22` (value-independent).
+- 08:27 census1 (420 s): CG-13 0 in 40 windows, delta layout guard retired clean, 0 differences everywhere; table in
+  docs/nplus-near-exact.md.
+- 08:41 The first Switch NRO (48.7 MB, everyday). emu1 voided (another session's PC build started); emu2 (300 s):
+  menus, the episode select and gameplay at 1080 lines, no error.
+- 08:55 Console package 1: D:\Codex\N+\Archive\20261129_0241_everyday_c80271bbd449 (tools/package_nplus.ps1); SD
+  staging and SD output folders filled.
+- 09:00 The web installer copy D:\Codex\N+\NPlus-nx-installer (its own local git repo, the NRO not committed):
+  game.json for N+ ("shaders": false: the shaders are made at run time, the NRO carries them), release 0.1.0.
+- 09:00 Round 2 started: 297 machine copies from a 140 s PC gameplay profile (tools/nplus_pc_profile.py,
+  tools/pc_hot_bulk.py), 56 indirect promotions from census1's indirect census.
