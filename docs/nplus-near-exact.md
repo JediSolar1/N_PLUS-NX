@@ -75,3 +75,15 @@ stereo already: the stereo-mix check of step 5 has nothing to gain.
 ## Switches on
 
 None of step 7's switches is on yet: `BLUR_FPCR_ONE_MODE` stays on (the base's Switch default, its census clean).
+
+## The cleared set as a candidate (2026-11-29)
+
+`BLUR_NEAR_EXACT=ON` with `BLUR_NX_ONLY=REX_NX_SNAN_PASS;REX_NX_FCTI_NO_NAN;REX_NX_DIV_NO_CHECK;REX_NX_XER_SO_ZERO`
+(#1, #2, #17, #5: the four census1 found at 0).
+
+- PC verify (`verify_nx1`, 180 s, the same script as `verify1`): all 297 copies reached, 50,569,487 calls compared, 0
+  differences; the r1 mirror 378 M calls, 0 differences. The start-up forms self-check reports 4 of 44,534 results
+  "not as expected": `fctid / fctiw / fctidz / fctiwz` of a NaN, exactly what #2 changes on purpose (the census counted
+  0 NaN conversions in N+'s play).
+- The Switch build of it: `app/out/switch-nx` (CMAKE_EXTRA above). Not the default: an A/B candidate for the console,
+  the same picture expected (the census counted none of the inputs these forms change).
