@@ -29,3 +29,70 @@ is [nplus-near-exact.md](nplus-near-exact.md).
   link-time code generation, so hooked functions may drop constant arguments (xdk-notes.md: Sonic 4, Asura).
 - Data: `Data0.zip` (2.2 MB) and `Data1.zip` (8.1 MB), plus the dashboard's PNGs and `ArcadeInfo.xml`.
 - No title update and no DLC (the brief).
+
+## Code generation (2026-11-29)
+
+- Config: `app/renut_config.toml`, the base's codegen keys that need no per-game audit. The register diet waits for N+'s audits.
+- First run: one "target not in any function", `0x82414688`, an adjustor thunk's tail reached only by `b` from
+  `0x824154EC` (`app/config/renut_funcs.toml`).
+- `tools/built_ptr_scan.py`: 16 code addresses built in code (lis + addi) with no function: all whole functions handed
+  out as callbacks (getters returning them, comparators stored in objects, ten vcall thunks), registered in
+  `app/overrides.toml` with their evidence.
+- `tools/pointer_fixpoint.py`: 51 functions reached only through pointers in data (pass 2: fixpoint). One of its
+  "built at" candidates, `0x8252061C`, was the base of a byte-table jump just before its `bctr` (katamari-notes.md's
+  trap) and is taken out by hand. The tool also stopped once on a duplicate key when overrides.toml already held a
+  candidate the generated tree did not yet know (run codegen after editing overrides.toml, before the sweep).
+- `tools/gap_sweep.py`: 282 more (281 in pass 1, 1 in pass 2), mostly one-instruction stubs in 0x820F-0x8214.
+- `tools/switch_check.py --code 820F0000:8271277C`: 355 switches, none truncated, none with wrong targets, none missed;
+  seven tables with no bound in the code (generated with their table's count), three odd shapes to look at if a run
+  stops in them, one table jump in code no function covers (`0x82520618`, the byte table above).
+- 42,700 functions; the code range is `0x820F0000-0x8271277C`.
+- Trap on this PC: reading `app/generated` while the code generator writes it (an analysis script, a search) makes its
+  writes fail ("Failed to write generated\renut_recomp.N.cpp"). The PC build runs the code generator and post_codegen
+  itself whenever `rexglue.exe` relinks.
+
+## Renut's renderer at N+'s addresses (2026-11-29)
+
+N+ links XDK 2.0.6274's Direct3D with link-time code generation (D3D9LTCG). There is no hook table for this XDK, so
+the hooks were placed in this order (the map with each one's evidence is `tools/renut_hook_map_nplus.txt`; the
+rewrite of the hook files is `tools/nplus_hook_remap.py`):
+
+1. `tools/xdk_sigmatch.py find` with the 2.0.6534 (Poker Smash) and 2.0.5632 (Katamari) tables: 206 / 231 leads,
+   none exact (another XDK); 156 taken where they keep the link order (`tools/nplus_hook_windows.py`).
+2. The state tables (`tools/nplus_state_tables.py`): render states at `0x8274D980` (101 records), sampler states at
+   `0x8274DE40` (20), as Katamari's counts; every state hook by its record index. Records 0-9 share one stub: unhooked.
+3. Exact instruction counts (`tools/nplus_size_place.py`): the two tables agree on nearly every function's size, so
+   N+ (between the two XDKs) has the same; one candidate of that size between placed neighbours is a placement.
+4. Burnout's hook map through `tools/d3d_match.py` (shape), and reading the code (`tools/nplus_fn.py`,
+   `tools/nplus_argregs.py`, `tools/nplus_find_imm.py` for the PM4 draw packet halves).
+5. The game's own frame (sub_822E3738): BeginTiling `sub_822918B0`, the scene, EndTiling `sub_82291C58`,
+   SynchronizeToPresentationInterval `sub_82285948`, Swap `sub_82285E68` (the only VdSwap caller). The game calls Swap
+   itself; Present is linked but not on that path.
+
+LTCG forms (hooked through adapters that pass the dropped constants):
+
+| Function | N+ | What LTCG dropped |
+|---|---|---|
+| Direct3D_CreateDevice | sub_8227E270 | everything but pPresentationParameters r7 and the out pointer r8; flags 0x0C000001 stored inside |
+| BeginTiling | sub_822918B0 | Flags (0) and ClearStencil |
+| EndTiling | sub_82291C58 | ResolveFlags (0x300), clear colour, stencil, parameters |
+| CreateVertexBuffer | sub_8226C938 | usage and pool |
+
+The rest take their documented arguments (checked at their call sites): DrawVertices `sub_8226AB78`, BeginVertices
+`sub_8226A110` (EndVertices is inlined: Ring = VerticesRingEnd), DrawVerticesUP `sub_8226A5C0`, Resolve `sub_8228D3C0`
+(the full 2.0.5632 form), Lock2DSurface `sub_8227CB38`.
+
+### The device layout
+
+N+'s fields sit where Katamari's do from the start through the clear values (+0x3394): SetIndices +0x308C, the
+targets +0x3090, depth +0x30A0, the shaders +0x318C / +0x3190, the viewport +0x3160, the tile count +0x31C4 and rects
++0x31C8, the resolve flags +0x337C, ClearZ +0x3390, VerticesRingEnd +0x3474, InKickOff +0x33A0. Later fields move: the
+auto surfaces read by Present at +0x39DC / +0x39E0 (Katamari +0x39D4 / +0x39D8), the side buffer +0x4148, and the
+allocation is 0x5780 (Katamari 0x5700) with the behaviour flags at +22280 (Katamari +22264). d3d.h has N+'s
+allocation size and flags offset.
+
+### Shaders
+
+`default.xex` holds no shader container: N+ compiles its 13 HLSL effects (`Data0.zip`, `Shaders/*.fx`,
+`globals.inc`) at run time with the statically linked D3DX9, then creates the shaders from that microcode. Renut on
+the PC captures each one the first time it is created; the captures are the Switch package's input.

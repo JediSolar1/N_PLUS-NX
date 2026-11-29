@@ -215,7 +215,11 @@ static_assert(sizeof(ControlPacket) == 48);
 
 // Public D3DDevice (0x2B00 bytes in N&B's XDK) followed by the CDevice-private
 // tail of the 0x5E00-byte allocation Direct3D_CreateDevice makes.
-constexpr u32 kDeviceAllocSize = 0x5700;  // katamari-nx: 0x5E00->0x5700
+// nplus-nx (2026-11-29): N+'s XDK 2.0.6274 allocates 0x5780 (Direct3D_CreateDevice sub_8227E270: li r3,22400 /
+// li r4,128); its fields up to the clear values (+0x3394) sit where Katamari's do (SetIndices +0x308C, the targets
+// +0x3090, depth +0x30A0, the shaders +0x318C / +0x3190, the tile count +0x31C4, VerticesRingEnd +0x3474), the auto
+// surfaces, the side buffer and the swap fields 8 later (Present +0x39DC / +0x39E0, +0x4148), the behaviour flags 16.
+constexpr u32 kDeviceAllocSize = 0x5780;  // katamari-nx: 0x5E00->0x5700; nplus-nx: 0x5700->0x5780
 constexpr u32 kDeviceAlignment = 0x80;
 
 struct Device {
@@ -269,7 +273,7 @@ static_assert(offsetof(Device, m_ZFilter) == 0x2A8A);
 // the allocation, from its decompilation at 0x82634990).
 constexpr u32 kDeviceOffsetCreationThreadId = 10888;  // GetCurrentThreadId()
 constexpr u32 kDeviceOffsetIsTitleProcess = 10892;    // KeGetCurrentProcessType() == 2
-constexpr u32 kDeviceOffsetBehaviorFlags = 22264;     // Direct3D_CreateDevice arg 4 (katamari-nx: 23980->22264)
+constexpr u32 kDeviceOffsetBehaviorFlags = 22280;     // Direct3D_CreateDevice arg 4 (katamari-nx: 23980->22264; nplus-nx: 22264->22280, sub_8227E270's stw r11,22280(r31) of 0x0C000001)
 
 // Bound objects the Set* calls store in the CDevice-private area (guest VAs).
 // TU3's CDevice grew by 4 bytes from 0x2AC0 and by 8 from 0x2E30; the fields

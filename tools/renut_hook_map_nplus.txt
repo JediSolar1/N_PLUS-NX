@@ -1,0 +1,108 @@
+# nplus-nx: Renut's Direct3D hooks at N+'s functions (XDK 2.0.6274, D3D9LTCG), read by tools/nplus_hook_remap.py.
+#   NAME  ADDRESS|-  evidence
+# The render / sampler state hooks are not here: they come from N+'s state tables by index (render 0x8274D980, 101
+# records; sampler 0x8274DE40, 20; tools/nplus_state_tables.py). `-` leaves a hook unhooked; a hook whose N+ function
+# takes other arguments than the hook (LTCG dropped constants) is unhooked here and bound by an adapter in
+# hooks/draw.cpp's "nplus-nx adapters" block. Evidence keys: sig = tools/xdk_sigmatch.py lead of a 2.0.6534 / 2.0.5632
+# table taken in link order; size = tools/nplus_size_place.py (the tables' exact instruction count, one candidate between
+# placed neighbours); bo = tools/d3d_match.py against burnout-nx's map; code = read in the listing (tools/nplus_fn.py,
+# tools/nplus_argregs.py), with the device fields it touches against d3d.h's.
+
+# Device and frame
+D3DDevice_InsertCallback              82278548  bo 0.70; (device, type, callback, context) r3-r6
+D3DDevice_AddRef                      8227E308  sig 6534 (single lead)
+D3DDevice_AcquireThreadOwnership      8227E3F8  bo 1.00
+D3DDevice_ReleaseThreadOwnership      8227E438  bo 1.00
+D3DDevice_GetDeviceCaps               8227FCF8  sig + bo 1.00
+D3DDevice_GetDisplayMode              8227FD28  bo 1.00; reads r3 r5 (device, -, mode)
+D3D_SynchronizeToPresentationInterval 82285948  code: the game's frame end calls it with (device, 0) just before Swap; bo 0.55
+Direct3D_CreateDevice                 -         LTCG: reads only r7 (params) and r8 (out); adapter in draw.cpp
+D3DDevice_Release                     8227E320  bo 1.00; CreateDevice's failure path calls it
+D3D_CDevice_Uninitialize              8227F6D0  size
+D3D_RingBufferDeviceAllocate          82276E30  size
+D3D_CDevice_KickOffSegment            82277948  size
+D3D_CDevice_KickOff                   82277C88  size 63/64 of {82274498, 82277C88}: every draw calls it when Ring > RingLimit (+48 / +56)
+D3D_CDevice_BeginRingBig              82276930  size; code: (device, count): KickOff when Ring + count > RingLimit, then the big-ring path 82277120; returns Ring; 16 callers (Swap among them)
+D3D_CDevice_BlockOnFence              82277F88  code: (device, fence, type): waits while the fence is ahead of the completed word (+0x2A90 / +0x2A9C), KickOff first at the current fence; 54 words (the tables' 49)
+D3D_CBlocker_Check                    8227E198  code: BlockOnFence's wait loop calls it with its blocker on the stack
+D3DDevice_BlockUntilIdle              822783B0  size 30/29; code: KickOff when full, a fence packet (1480 = 0x5C8), BlockOnFence, then spins on +0x2AF8
+D3DDevice_IsFencePending              822784A0  size 30/30; code: (fence) on the global device (*0x82000854), compares with +0x2A90 / +0x2A9C, KickOff at the current fence
+D3DDevice_SetRingBufferParameters     822786B8  code: the VdInitializeRingBuffer caller (as Katamari's note says of its own); 266 words (the tables' 260 / 273)
+D3DDevice_Swap                        82285E68  code: the only VdSwap caller; (device, front buffer r4, parameters r5); bo 0.38
+D3DDevice_Present                     82286438  bo 0.68; reads the auto surfaces at +0x39DC / +0x39E0 (Katamari +0x39D4 / +0x39D8)
+
+# Draws
+D3DDevice_DrawVertices                8226AB78  code: (device, type r4, start r5, count r6), the 0xC0012201 DRAW_INDX packet
+D3DDevice_DrawIndexedVertices         8226AF68  code: the same body with (type, base, start, count) r4-r7; no caller in N+
+D3DDevice_DrawIndexedTessellatedVertices 8226B838 size; no caller in N+
+D3DDevice_DrawVerticesUP              8226A5C0  size (18 / 23); reads the BeginVertices body 8226A110
+D3DDevice_BeginVertices               8226A110  code: (device, type r4, count r5, stride r6) at its 11 calls (0x821D0AFC: li r4,2; li r6,16); r9 is count * stride inside
+D3DDevice_ClearF                      82294C00  size
+D3DDevice_Clear                       82293630  size
+D3DDevice_Resolve                     8228D3C0  code: the full (device, flags, rect, dest, point, level, slice, color, Z f1, stencil, params) form at its call 0x822F8304; bo 0.40
+D3DDevice_SetVertexShader             82261868  code: stores +0x3190 (d3d.h kDeviceOffsetVertexShader)
+D3DDevice_SetPixelShader              82261408  code: stores +0x318C (kDeviceOffsetPixelShader)
+
+# Resources
+D3DDevice_CreateSurface               8227DAC8  size
+D3DSurface_UnlockRect                 8227DD60  bo 0.83
+D3DSurface_LockRect                   8227DC88  bo 0.67; (surface, locked, rect, flags) r3-r6
+D3DSurface_GetDesc                    8227DCF8  bo 0.80 (also D3DVolume_GetDesc's shape: the volume form is the 17-word one)
+D3DVolume_LockBox                     8227DD40  size + bo 1.00
+D3DResource_AddRef                    8226C788  sig
+D3DResource_Release                   8226C800  sig
+D3DVertexBuffer_Unlock                8226CAF0  sig
+D3DIndexBuffer_Lock                   8226CC38  sig
+D3DConstantBuffer_Unlock              8226CC80  size
+D3DDevice_CreateVertexBuffer          -         LTCG: N+'s is sub_8226C938 (length r3 only; a 0x20 header of common 0x00100001, type 1), its 4 calls from the game; the raw adapter in resource.cpp (8226CA40, bo 0.66, builds a type-8 header and has no caller)
+raw:8226C938                          8226C938  N+'s CreateVertexBuffer: the raw adapter in resource.cpp
+D3D_LockResource                      8226C318  size 140 / 141; code: the body of the vertex and index buffer locks (8226C9F0, 8226CC38) and LockSurface
+D3D_UnlockResource                    8226C548  code: an atomic add of -0x100 to Common (as Renut's hook), (resource, base, mip) r3-r5; 9 game calls
+D3DVertexBuffer_Lock                  8226C9F0  size 20; code: calls LockResource for a type-1 resource
+D3DResource_GetType                   8226C8A8  size 36 / 35; code: Common's type, the texture kinds 17 / 18 from +48
+D3DResource_Destroy                   8226C148  code: Release's destroy path (its one caller, at a count of zero), 116 words (the tables' 121)
+D3DResource_GetDevice                 8226C880  code: (resource, out): the global device (*0x82000854) AddRef'd into *r4
+D3DBaseTexture_GetLevelCount          8227D1D8  sig 6534 lead; size 4
+D3DTexture_GetSurfaceLevel            8227D5E8  size 46 of {8227D5E8, 8227D6D8}, Katamari's order (before the cube form)
+D3DCubeTexture_GetCubeMapSurface      8227D6D8  size 46, after GetSurfaceLevel
+D3D_Get2DSurfaceDesc                  8227C400  size 64 of {8227C400, 8227C500}, Katamari's order (2D first)
+D3D_Get3DSurfaceDesc                  8227C500  size 64, after the 2D form
+D3DDevice_CreateIndexBuffer           8226CB88  sig
+D3DDevice_CreateTexture               8227D9A8  sig + bo 1.00
+D3D_SetTextureHeader                  8227CC70  size
+D3D_FindTextureSize                   8227B8A0  size
+D3D_GetMaxMipLevels                   8227B6A8  size
+D3D_GetTextureDimensions              8227BD68  bo 1.00
+D3D_BlockSizeOfGpuFormat              8227B578  bo 1.00
+D3D_AlignTextureDimensions            8227B780  size
+D3D_GetMipTailLevelOffsetCoords       8227BEA0  size
+D3D_GetLevelLayout                    8227C038  size
+D3D_Lock2DSurface                     8227CB38  code: (texture, slice, level, locked, rect, flags) r3-r8; hands r4 / r5 to LockSurface unread
+D3D_LockSurface                       8227CA70  code: Lock2DSurface's callee with (texture, slice, level, flags, outs r7-r10)
+D3D_Lock3DSurface                     8227CBC8  bo 1.00; (texture, level, box out, box, flags) r3-r7
+
+# Shaders
+D3DDevice_CreateVertexShader          82261738  sig + bo 0.67; (function) r3
+D3DDevice_CreatePixelShader           822612B8  sig; (function) r3
+D3DDevice_CreateVertexDeclaration     82261C40  sig; (elements) r3
+XGRegisterVertexShader                82261640  sig
+
+# State
+D3DDevice_SetTexture                  8227DDB0  code: (device, sampler, texture) r3-r5; reads the slot's dirty masks +0x2EA6 / +0x2EC0
+D3DDevice_SetStreamSource             82270940  code: (device, stream, buffer, offset, stride) r3-r7; stride byte at +0x30E8
+D3DDevice_SetIndices                  82270AE8  code: stores +0x308C (kDeviceOffsetIndexBuffer)
+D3DDevice_SetVertexDeclaration        82261AC0  size
+D3D_SetViewport                       8226DF68  sig 5632; stores the viewport +0x3160.. (kDeviceOffsetViewport)
+D3DDevice_SetScissorRect              82270760  code: (device, rect) r3 r4; reads the viewport +0x3160; bo 0.60
+D3D_SetSurfaceClip                    8226DC50  size
+D3DDevice_SetRenderTarget             82270BB8  code: (device, index, surface) r3-r5; reads +0x3090.. (kDeviceOffsetRenderTargets)
+D3DDevice_SetDepthStencilSurface      82270F20  code: (device, surface) r3 r4; stores +0x30A0 (kDeviceOffsetDepthStencil)
+D3DDevice_SetPredication              -         LTCG: reads only r3 (the mask is a constant); only the D3D's own tiling calls it, and tiling is hooked
+D3DDevice_SetScreenExtentQueryMode    82280D90  sig
+D3DDevice_SetVertexShaderConstantB    82260E80  size 23 of the pair {82260E80, 82260EE0}, Katamari's order (vertex first); bo 0.78
+D3DDevice_SetPixelShaderConstantB     82260EE0  size 23, after the vertex form
+
+# raw: Katamari's BeginTiling / EndTiling raw hooks; N+'s take other registers: adapters in draw.cpp
+raw:822918B0                          822918B0  N+'s BeginTiling: reads r3 r5 r6 r7 f1 (Flags and ClearStencil constants); the raw adapter in draw.cpp
+raw:82291C58                          82291C58  N+'s EndTiling: reads r3 r5 r6 f1 (ResolveFlags 0x300 constant); the raw adapter in draw.cpp
+raw:8227E270                          8227E270  N+'s Direct3D_CreateDevice: reads r7 (params) r8 (out) only; the raw adapter in device.cpp

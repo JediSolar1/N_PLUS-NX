@@ -1799,48 +1799,56 @@ u32 AddRefResource(u32 resource) {
 
 } // namespace renut::gpu::native
 
-BANJO_RENUT_HOOK(sub_824D23F8, D3DDevice_CreateSurface_hook);  // D3DDevice_CreateSurface  // katamari-nx: N&B sub_8263EB88, D3DDevice_CreateSurface: InitializePresentationParameters calls it twice for the auto surfaces, as N&B's; sig 0.61/0.41
-BANJO_RENUT_HOOK(sub_824DB028, D3DResource_Destroy_hook);  // D3DResource_Destroy  // katamari-nx: N&B sub_821D7A00, D3DResource_Destroy: HiZ owner 0x8315E830 (N&B 0x82E108A0), VdGlobalDevice record 0x82000750; sig 0.59/0.33
-BANJO_RENUT_HOOK(sub_824DB448, D3D_UnlockResource_hook);  // D3D_UnlockResource  // katamari-nx: N&B sub_8263D360, D3D_UnlockResource: sig 0.61/0.26
-BANJO_RENUT_HOOK(sub_824DB7B0, D3DVertexBuffer_Unlock_hook);  // D3DVertexBuffer_Unlock  // katamari-nx: N&B sub_8263D638, signature 1.00 (next 0.72)
-BANJO_RENUT_HOOK(sub_824D0700, D3DSurface_UnlockRect_hook);  // D3DSurface_UnlockRect  // katamari-nx: N&B sub_8263ED78, signature 1.00 (next 0.81)
-BANJO_RENUT_HOOK(sub_824DB210, LockResource_hook);  // D3D_LockResource  // katamari-nx: N&B sub_8263D060, D3D_LockResource: VdGlobalDevice record 0x82000750 twice (N&B 0x820007F8); sig 0.65/0.30
-BANJO_RENUT_HOOK(sub_824DB760, D3DVertexBuffer_Lock_hook);  // D3DVertexBuffer_Lock  // katamari-nx: N&B sub_8263D5E8, signature 0.94 (next 0.60)
-BANJO_RENUT_HOOK(sub_824DB870, D3DIndexBuffer_Lock_hook);  // D3DIndexBuffer_Lock  // katamari-nx: N&B sub_8263D6F8, signature 0.89 (next 0.64)
-BANJO_RENUT_HOOK(sub_824D1918, D3D_LockSurface_hook);  // D3D_LockSurface  // katamari-nx: N&B sub_8263E420, signature 0.92 (next 0.32)
-BANJO_RENUT_HOOK(sub_824D19E0, D3D_Lock2DSurface_hook);  // D3D_Lock2DSurface  // katamari-nx: N&B sub_8263E4E0, signature 0.89 (next 0.73)
-BANJO_RENUT_HOOK(sub_824D1A70, D3D_Lock3DSurface_hook);  // D3D_Lock3DSurface  // katamari-nx: N&B sub_8263E570, signature 0.91 (next 0.73)
-BANJO_RENUT_UNHOOKED_HOOK(sub_8263E958, D3DArrayTexture_LockRect_hook);  // D3DArrayTexture_LockRect  // katamari-nx: not hooked (D3DArrayTexture_LockRect: a one-instruction thunk, not identifiable by signature)
-BANJO_RENUT_HOOK(sub_824D2148, D3DLineTexture_LockRect_hook);  // D3DLineTexture_LockRect  // katamari-nx: N&B sub_8263EA50, signature 1.00 (next 0.67)
-BANJO_RENUT_HOOK(sub_824D25B8, D3DSurface_LockRect_hook);  // D3DSurface_LockRect  // katamari-nx: N&B sub_8263ECF0, signature 1.00 (next 0.86)
-BANJO_RENUT_HOOK(sub_824D2620, D3DVolume_LockBox_hook);  // D3DVolume_LockBox  // katamari-nx: N&B sub_8263ED58, signature 1.00 (next 0.86)
-BANJO_RENUT_UNHOOKED_HOOK(sub_8263EA48, D3D_Lock3DSurface_hook);  // D3D_Lock3DSurface_Thunk  // katamari-nx: not hooked (D3D_Lock3DSurface_Thunk: as above)
-BANJO_RENUT_HOOK(sub_824DB550, D3DResource_AddRef_hook);  // D3DResource_AddRef  // katamari-nx: N&B sub_821D7DB0, signature 1.00 (next 0.78)
-BANJO_RENUT_HOOK(sub_824DB5C8, D3DResource_Release_hook);  // D3DResource_Release  // katamari-nx: N&B sub_821D7C20, signature 1.00 (next 0.78)
-BANJO_RENUT_HOOK(sub_824DAF98, D3DResource_GetType_hook);  // D3DResource_GetType  // katamari-nx: N&B sub_821D7630, signature 1.00 (next 0.25)
-BANJO_RENUT_HOOK(sub_824D2520, D3DSurface_GetDesc_hook);  // D3DSurface_GetDesc  // katamari-nx: N&B sub_821D77C0, signature 1.00 (next 0.43)
-BANJO_RENUT_HOOK(sub_824D25D8, D3DVolume_GetDesc_hook);  // D3DVolume_GetDesc  // katamari-nx: N&B sub_8263ED10, signature 1.00 (next 0.67)
-BANJO_RENUT_HOOK(sub_824D1258, Get2DSurfaceDesc);  // D3D_Get2DSurfaceDesc  // katamari-nx: N&B sub_821D76C0, D3D_Get2DSurfaceDesc: sig 1.00 (the 3D form takes sub_824D1358 at 1.00)
-BANJO_RENUT_UNHOOKED_HOOK(sub_8263E970, Get2DSurfaceDesc);  // D3D_Get2DSurfaceDesc_Thunk  // katamari-nx: not hooked (D3D_Get2DSurfaceDesc_Thunk: as above)
-BANJO_RENUT_HOOK(sub_824D1358, Get3DSurfaceDesc);  // D3D_Get3DSurfaceDesc  // katamari-nx: N&B sub_8263DEA0, D3D_Get3DSurfaceDesc: sig 1.00
-BANJO_RENUT_UNHOOKED_HOOK(sub_8263E978, Get3DSurfaceDesc);  // D3D_Get3DSurfaceDesc_Thunk  // katamari-nx: not hooked (D3D_Get3DSurfaceDesc_Thunk: as above)
-BANJO_RENUT_HOOK(sub_824D0E90, LevelLayout_hook);  // D3D_GetLevelLayout  // katamari-nx: N&B sub_821D7260, signature 0.80 (next 0.43)
-BANJO_RENUT_HOOK(sub_824D1458, SubresourceLayout_hook);  // D3D_GetSubresourceLayout  // katamari-nx: N&B sub_8263DFA0, signature 0.88 (next 0.43)
-BANJO_RENUT_HOOK(sub_824D2080, D3DBaseTexture_GetLevelCount_hook);  // D3DBaseTexture_GetLevelCount  // katamari-nx: N&B sub_821BF500, signature 1.00 (next 0.46)
-BANJO_RENUT_UNHOOKED_HOOK(sub_8263E960, D3DArrayTexture_GetArraySize_hook);  // D3DArrayTexture_GetArraySize  // katamari-nx: not hooked (D3DArrayTexture_GetArraySize: no counterpart (sig 0.33))
-BANJO_RENUT_HOOK(sub_824D06E8, D3DArrayTexture_UnlockRect_hook);  // D3DArrayTexture_UnlockRect  // katamari-nx: N&B sub_8263E888, signature 1.00 (next 0.81)
-BANJO_RENUT_HOOK(sub_824DB8B8, D3DConstantBuffer_Unlock_hook);  // D3DConstantBuffer_Unlock  // katamari-nx: N&B sub_82237D70, signature 1.00 (next 0.72)
-BANJO_RENUT_HOOK(sub_824D2090, D3DTexture_GetSurfaceLevel_hook);  // D3DTexture_GetSurfaceLevel  // katamari-nx: N&B sub_821D7E28, D3DTexture_GetSurfaceLevel: (texture, level, out), frame 176; the three getters read in the image
-BANJO_RENUT_HOOK(sub_824D2160, D3DCubeTexture_GetCubeMapSurface_hook);  // D3DCubeTexture_GetCubeMapSurface  // katamari-nx: N&B sub_8263E8A0, D3DCubeTexture_GetCubeMapSurface: keeps a third argument (mr r28,r5: the face), frame 192
-BANJO_RENUT_HOOK(sub_824D2228, D3DVolumeTexture_GetVolumeLevel_hook);  // D3DVolumeTexture_GetVolumeLevel  // katamari-nx: N&B sub_8263E980, D3DVolumeTexture_GetVolumeLevel: sig 0.75/0.65, the third of the three
-BANJO_RENUT_HOOK(sub_824DB698, D3DDevice_CreateVertexBuffer_hook);  // D3DDevice_CreateVertexBuffer  // katamari-nx: N&B sub_8263D520, signature 0.89 (next 0.64)
-BANJO_RENUT_HOOK(sub_824DB7C0, D3DDevice_CreateIndexBuffer_hook);  // D3DDevice_CreateIndexBuffer  // katamari-nx: N&B sub_8263D648, signature 0.88 (next 0.64)
-BANJO_RENUT_HOOK(sub_824D22D8, D3DDevice_CreateTexture_hook);  // D3DDevice_CreateTexture  // katamari-nx: N&B sub_8263EA68, signature 0.89 (next 0.38)
-BANJO_RENUT_HOOK(sub_824D1B18, SetTextureHeader_hook);  // D3D_SetTextureHeader  // katamari-nx: N&B sub_8225C878, signature 0.91 (next 0.25)
-BANJO_RENUT_HOOK(sub_824D09C8, FindTextureSize_hook);  // D3D_FindTextureSize  // katamari-nx: N&B sub_82255DC0, signature 0.98 (next 0.45)
-BANJO_RENUT_HOOK(sub_824D0820, GetMaxMipLevels_hook);  // D3D_GetMaxMipLevels  // katamari-nx: N&B sub_8263DC20, signature 1.00 (next 0.21)
-BANJO_RENUT_HOOK(sub_824D0650, GetTextureDimensions_hook);  // D3D_GetTextureDimensions  // katamari-nx: N&B sub_821D7010, signature 1.00 (next 0.23)
-BANJO_RENUT_UNHOOKED_HOOK(sub_8263DCA8, GetGpuTextureDimensions_hook);  // D3D_GetGpuTextureDimensions  // katamari-nx: not hooked (D3D_GetGpuTextureDimensions: its best match sub_824D0650 is GetTextureDimensions' (1.00))
-BANJO_RENUT_HOOK(sub_824D0788, BlockSizeOfGpuFormat_hook);  // D3D_BlockSizeOfGpuFormat  // katamari-nx: N&B sub_821D70A8, signature 1.00 (next 0.26)
-BANJO_RENUT_HOOK(sub_824D08A8, AlignTextureDimensions_hook);  // D3D_AlignTextureDimensions  // katamari-nx: N&B sub_821D7140, signature 1.00 (next 0.29)
-BANJO_RENUT_HOOK(sub_824D0D38, GetMipTailLevelOffsetCoords_hook);  // D3D_GetMipTailLevelOffsetCoords  // katamari-nx: N&B sub_8263DD48, signature 0.95 (next 0.28)
+// nplus-nx (2026-11-29): N+'s D3DDevice_CreateVertexBuffer (sub_8226C938, D3D9LTCG) takes the length in r3 only: the
+// usage and the pool are constants inside (no write-only or dynamic flag: a plain vertex buffer, common 0x00100001).
+BANJO_RENUT_HOOK_RAW(sub_8226C938) {  // Katamari sub_8226C938; nplus-nx: N+'s CreateVertexBuffer: the raw adapter in resource.cpp
+  ctx.r4.u64 = 0;
+  ctx.r5.u64 = 0;
+  ::rex::ppc::HostToGuestFunction<D3DDevice_CreateVertexBuffer_hook>(ctx, base);
+}
+
+BANJO_RENUT_HOOK(sub_8227DAC8, D3DDevice_CreateSurface_hook);  // D3DDevice_CreateSurface  // Katamari sub_824D23F8; nplus-nx: size
+BANJO_RENUT_HOOK(sub_8226C148, D3DResource_Destroy_hook);  // D3DResource_Destroy  // Katamari sub_824DB028; nplus-nx: code: Release's destroy path (its one caller, at a count of zero), 116 words (the tables' 121)
+BANJO_RENUT_HOOK(sub_8226C548, D3D_UnlockResource_hook);  // D3D_UnlockResource  // Katamari sub_824DB448; nplus-nx: code: an atomic add of -0x100 to Common (as Renut's hook), (resource, base, mip) r3-r5; 9 game calls
+BANJO_RENUT_HOOK(sub_8226CAF0, D3DVertexBuffer_Unlock_hook);  // D3DVertexBuffer_Unlock  // Katamari sub_824DB7B0; nplus-nx: sig
+BANJO_RENUT_HOOK(sub_8227DD60, D3DSurface_UnlockRect_hook);  // D3DSurface_UnlockRect  // Katamari sub_824D0700; nplus-nx: bo 0.83
+BANJO_RENUT_HOOK(sub_8226C318, LockResource_hook);  // D3D_LockResource  // Katamari sub_824DB210; nplus-nx: size 140 / 141; code: the body of the vertex and index buffer locks (8226C9F0, 8226CC38) and LockSurface
+BANJO_RENUT_HOOK(sub_8226C9F0, D3DVertexBuffer_Lock_hook);  // D3DVertexBuffer_Lock  // Katamari sub_824DB760; nplus-nx: size 20; code: calls LockResource for a type-1 resource
+BANJO_RENUT_HOOK(sub_8226CC38, D3DIndexBuffer_Lock_hook);  // D3DIndexBuffer_Lock  // Katamari sub_824DB870; nplus-nx: sig
+BANJO_RENUT_HOOK(sub_8227CA70, D3D_LockSurface_hook);  // D3D_LockSurface  // Katamari sub_824D1918; nplus-nx: code: Lock2DSurface's callee with (texture, slice, level, flags, outs r7-r10)
+BANJO_RENUT_HOOK(sub_8227CB38, D3D_Lock2DSurface_hook);  // D3D_Lock2DSurface  // Katamari sub_824D19E0; nplus-nx: code: (texture, slice, level, locked, rect, flags) r3-r8; hands r4 / r5 to LockSurface unread
+BANJO_RENUT_HOOK(sub_8227CBC8, D3D_Lock3DSurface_hook);  // D3D_Lock3DSurface  // Katamari sub_824D1A70; nplus-nx: bo 1.00; (texture, level, box out, box, flags) r3-r7
+BANJO_RENUT_UNHOOKED_HOOK(sub_8263E958, D3DArrayTexture_LockRect_hook);  // D3DArrayTexture_LockRect  // Katamari sub_8263E958; nplus-nx: not in the N+ map
+BANJO_RENUT_UNHOOKED_HOOK(sub_824D2148, D3DLineTexture_LockRect_hook);  // D3DLineTexture_LockRect  // Katamari sub_824D2148; nplus-nx: not in the N+ map
+BANJO_RENUT_HOOK(sub_8227DC88, D3DSurface_LockRect_hook);  // D3DSurface_LockRect  // Katamari sub_824D25B8; nplus-nx: bo 0.67; (surface, locked, rect, flags) r3-r6
+BANJO_RENUT_HOOK(sub_8227DD40, D3DVolume_LockBox_hook);  // D3DVolume_LockBox  // Katamari sub_824D2620; nplus-nx: size + bo 1.00
+BANJO_RENUT_UNHOOKED_HOOK(sub_8263EA48, D3D_Lock3DSurface_hook);  // D3D_Lock3DSurface_Thunk  // Katamari sub_8263EA48; nplus-nx: not in the N+ map
+BANJO_RENUT_HOOK(sub_8226C788, D3DResource_AddRef_hook);  // D3DResource_AddRef  // Katamari sub_824DB550; nplus-nx: sig
+BANJO_RENUT_HOOK(sub_8226C800, D3DResource_Release_hook);  // D3DResource_Release  // Katamari sub_824DB5C8; nplus-nx: sig
+BANJO_RENUT_HOOK(sub_8226C8A8, D3DResource_GetType_hook);  // D3DResource_GetType  // Katamari sub_824DAF98; nplus-nx: size 36 / 35; code: Common's type, the texture kinds 17 / 18 from +48
+BANJO_RENUT_HOOK(sub_8227DCF8, D3DSurface_GetDesc_hook);  // D3DSurface_GetDesc  // Katamari sub_824D2520; nplus-nx: bo 0.80 (also D3DVolume_GetDesc's shape: the volume form is the 17-word one)
+BANJO_RENUT_UNHOOKED_HOOK(sub_824D25D8, D3DVolume_GetDesc_hook);  // D3DVolume_GetDesc  // Katamari sub_824D25D8; nplus-nx: not in the N+ map
+BANJO_RENUT_HOOK(sub_8227C400, Get2DSurfaceDesc);  // D3D_Get2DSurfaceDesc  // Katamari sub_824D1258; nplus-nx: size 64 of {8227C400, 8227C500}, Katamari's order (2D first)
+BANJO_RENUT_UNHOOKED_HOOK(sub_8263E970, Get2DSurfaceDesc);  // D3D_Get2DSurfaceDesc_Thunk  // Katamari sub_8263E970; nplus-nx: not in the N+ map
+BANJO_RENUT_HOOK(sub_8227C500, Get3DSurfaceDesc);  // D3D_Get3DSurfaceDesc  // Katamari sub_824D1358; nplus-nx: size 64, after the 2D form
+BANJO_RENUT_UNHOOKED_HOOK(sub_8263E978, Get3DSurfaceDesc);  // D3D_Get3DSurfaceDesc_Thunk  // Katamari sub_8263E978; nplus-nx: not in the N+ map
+BANJO_RENUT_HOOK(sub_8227C038, LevelLayout_hook);  // D3D_GetLevelLayout  // Katamari sub_824D0E90; nplus-nx: size
+BANJO_RENUT_UNHOOKED_HOOK(sub_824D1458, SubresourceLayout_hook);  // D3D_GetSubresourceLayout  // Katamari sub_824D1458; nplus-nx: not in the N+ map
+BANJO_RENUT_HOOK(sub_8227D1D8, D3DBaseTexture_GetLevelCount_hook);  // D3DBaseTexture_GetLevelCount  // Katamari sub_824D2080; nplus-nx: sig 6534 lead; size 4
+BANJO_RENUT_UNHOOKED_HOOK(sub_8263E960, D3DArrayTexture_GetArraySize_hook);  // D3DArrayTexture_GetArraySize  // Katamari sub_8263E960; nplus-nx: not in the N+ map
+BANJO_RENUT_UNHOOKED_HOOK(sub_824D06E8, D3DArrayTexture_UnlockRect_hook);  // D3DArrayTexture_UnlockRect  // Katamari sub_824D06E8; nplus-nx: not in the N+ map
+BANJO_RENUT_HOOK(sub_8226CC80, D3DConstantBuffer_Unlock_hook);  // D3DConstantBuffer_Unlock  // Katamari sub_824DB8B8; nplus-nx: size
+BANJO_RENUT_HOOK(sub_8227D5E8, D3DTexture_GetSurfaceLevel_hook);  // D3DTexture_GetSurfaceLevel  // Katamari sub_824D2090; nplus-nx: size 46 of {8227D5E8, 8227D6D8}, Katamari's order (before the cube form)
+BANJO_RENUT_HOOK(sub_8227D6D8, D3DCubeTexture_GetCubeMapSurface_hook);  // D3DCubeTexture_GetCubeMapSurface  // Katamari sub_824D2160; nplus-nx: size 46, after GetSurfaceLevel
+BANJO_RENUT_UNHOOKED_HOOK(sub_824D2228, D3DVolumeTexture_GetVolumeLevel_hook);  // D3DVolumeTexture_GetVolumeLevel  // Katamari sub_824D2228; nplus-nx: not in the N+ map
+BANJO_RENUT_UNHOOKED_HOOK(sub_824DB698, D3DDevice_CreateVertexBuffer_hook);  // D3DDevice_CreateVertexBuffer  // Katamari sub_824DB698; nplus-nx: LTCG: N+'s is sub_8226C938 (length r3 only; a 0x20 header of common 0x00100001, type 1), its 4 calls from the game; the raw adapter in resource.cpp (8226CA40, bo 0.66, builds a type-8 header and has no caller)
+BANJO_RENUT_HOOK(sub_8226CB88, D3DDevice_CreateIndexBuffer_hook);  // D3DDevice_CreateIndexBuffer  // Katamari sub_824DB7C0; nplus-nx: sig
+BANJO_RENUT_HOOK(sub_8227D9A8, D3DDevice_CreateTexture_hook);  // D3DDevice_CreateTexture  // Katamari sub_824D22D8; nplus-nx: sig + bo 1.00
+BANJO_RENUT_HOOK(sub_8227CC70, SetTextureHeader_hook);  // D3D_SetTextureHeader  // Katamari sub_824D1B18; nplus-nx: size
+BANJO_RENUT_HOOK(sub_8227B8A0, FindTextureSize_hook);  // D3D_FindTextureSize  // Katamari sub_824D09C8; nplus-nx: size
+BANJO_RENUT_HOOK(sub_8227B6A8, GetMaxMipLevels_hook);  // D3D_GetMaxMipLevels  // Katamari sub_824D0820; nplus-nx: size
+BANJO_RENUT_HOOK(sub_8227BD68, GetTextureDimensions_hook);  // D3D_GetTextureDimensions  // Katamari sub_824D0650; nplus-nx: bo 1.00
+BANJO_RENUT_UNHOOKED_HOOK(sub_8263DCA8, GetGpuTextureDimensions_hook);  // D3D_GetGpuTextureDimensions  // Katamari sub_8263DCA8; nplus-nx: not in the N+ map
+BANJO_RENUT_HOOK(sub_8227B578, BlockSizeOfGpuFormat_hook);  // D3D_BlockSizeOfGpuFormat  // Katamari sub_824D0788; nplus-nx: bo 1.00
+BANJO_RENUT_HOOK(sub_8227B780, AlignTextureDimensions_hook);  // D3D_AlignTextureDimensions  // Katamari sub_824D08A8; nplus-nx: size
+BANJO_RENUT_HOOK(sub_8227BEA0, GetMipTailLevelOffsetCoords_hook);  // D3D_GetMipTailLevelOffsetCoords  // Katamari sub_824D0D38; nplus-nx: size
