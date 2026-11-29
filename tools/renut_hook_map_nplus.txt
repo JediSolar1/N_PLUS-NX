@@ -106,3 +106,4 @@ D3DDevice_SetPixelShaderConstantB     82260EE0  size 23, after the vertex form
 raw:822918B0                          822918B0  N+'s BeginTiling: reads r3 r5 r6 r7 f1 (Flags and ClearStencil constants); the raw adapter in draw.cpp
 raw:82291C58                          82291C58  N+'s EndTiling: reads r3 r5 r6 f1 (ResolveFlags 0x300 constant); the raw adapter in draw.cpp
 raw:8227E270                          8227E270  N+'s Direct3D_CreateDevice: reads r7 (params) r8 (out) only; the raw adapter in device.cpp
+raw:8226A608                          8226A608  N+'s BeginIndexedVertices (LTCG: reads r3 r7 r10 and sp+84; its callers pass the full form's constants); asura-nx's raw body in draw.cpp. Found by the level editor's crash (run ed1)

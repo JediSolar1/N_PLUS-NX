@@ -649,7 +649,12 @@ REXCVAR_DEFINE_BOOL(deadpool_begin_indexed_record, true, "Banjo/Enhancements",
                     "a command buffer goes into that buffer, as BeginVertices' does. false: queued at once, as "
                     "asura-nx's form (and the console never) does")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
-BANJO_RENUT_UNHOOKED_HOOK_RAW(sub_BeginIndexedVertices) {
+// nplus-nx (2026-11-29): N+'s BeginIndexedVertices is sub_8226A608 (LTCG: it reads only r3, IndexCount r7,
+// ppIndexData r10 and the stack's ppVertexData; its two callers, the level editor's area marks sub_821DBA68 at
+// 0x821DC014 and the indexed-UP wrapper sub_8226AAF8, pass the constants as the full form: r4 = 4 (triangle list),
+// r5 = 0, r6 = 16 vertices, r8 = 1 (16-bit indices), r9 = 24 bytes a vertex, so this body reads them as they are).
+// Unhooked, the XDK's own body ran on Renut's device and stopped in KeBugCheck (the editor's "Mark Area", run ed1).
+BANJO_RENUT_HOOK_RAW(sub_8226A608) {
   const u32 device = ctx.r3.u32;
   const u32 primitive = ctx.r4.u32;
   const i32 base_vertex = i32(ctx.r5.u32);
