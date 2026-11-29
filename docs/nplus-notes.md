@@ -160,3 +160,11 @@ that option. Left for after the console's first profile shows how much the helpe
 - A hook moved by hand needs `tools/post_codegen.py` again (here through `out/discover.ps1`): until then the editor's
   direct calls (`__imp__sub_8226A608`) skipped it. `tools/hook_bypass_check.py`: 351 hooked addresses, 0 bypassed.
 - The scripted retest did not reach "Mark Area" again: the menus take the stick taps differently from run to run.
+
+## The first console run (the owner's, 2026-11-29 afternoon)
+
+Package 3 (commit 2571cdbd, everyday NRO), docked, the owner playing; logs sent back (renut_002.log, rex_stderr.log):
+20 windows of 10 s, 59.86 fps on average (Renut's wall-clock frame pacing lines), the slowest window 57.32 fps, one
+window's 1 % low 7.59 fps (a load); the slowest frame's render thread 1.1 ms and GPU 1.9 ms; no error line. N+ is
+light for the A57: the game holds its 60. The hot-function work and the not-exact switches have little to gain here
+except headroom (handheld, battery).
