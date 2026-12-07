@@ -100,9 +100,11 @@ The page is then at `https://jedisolar1.github.io/N_PLUS-NX/`.
 > [!IMPORTANT]
 > The page takes the NRO from `release/nplus-nx.nro` next to it and checks it against the SHA-256 in
 > `installer/release/manifest.json`. The NRO is not in git (it holds the recompiled game code, and `*.nro` is
-> ignored), so until it is served there the page checks a player's files but cannot make the zip. Release 0.1.0
-> names the NRO with SHA-256 `1dd4af1429909aa6b1005615eee6d42bd90ac29c547c04efefaa47a995ef09be`. Whether and how the NRO
-> is hosted (for example attached to a GitHub release and copied into the site by the workflow) is the owner's decision.
+> ignored): it is an asset of the GitHub release tagged `release-<version>` (the manifest's `version`), and the
+> workflow downloads it into the site at deploy, checks it against the manifest's `nro_sha256` and stops the deploy on
+> a mismatch. Release 0.1.0 is
+> [release-0.1.0](https://github.com/JediSolar1/N_PLUS-NX/releases/tag/release-0.1.0), its NRO SHA-256
+> `1dd4af1429909aa6b1005615eee6d42bd90ac29c547c04efefaa47a995ef09be`.
 
 ### Making a new release
 
@@ -115,6 +117,8 @@ python tools\make_release.py --port .. --nro ..\app\out\switch\renut.nro --game 
 
 It writes `release/manifest.json` (the version, the executable's hash, the 27 game files with their sizes, the NRO's
 hash), `release/renut.toml` and `release/nplus-nx.nro`. Commit the manifest and the toml; the NRO stays out of git.
+Publish a GitHub release tagged `release-<version>` with that `nplus-nx.nro` attached before pushing the manifest to
+`main` (or run the "Installer page" workflow by hand afterwards): the deploy takes the NRO from that release.
 Check the manifest's `edition` reads "Xbox Live Arcade package". To try the page locally, run `python serve.py 8193 .`
 in `installer/` and open http://127.0.0.1:8193/ in Chrome. [installer/README.md](installer/README.md) has the
 installer's own documentation and tests.

@@ -1,6 +1,6 @@
 # NPlus-nx installer
 
-The web installer page for NPlus-nx (N+ on the Switch), a copy of renut_nx_ultimate_installer (2026-11-29) with N+'s `game.json` and `release/` from `tools/make_release.py`. N+ compiles its shaders at run time from HLSL in its data (D3DX), so no game file holds a shader container: `"shaders": false`, and the NRO carries its 17 translated shaders (the everyday build). The page checks the player's copy (27 files, `default.xex` SHA-256 ebeb5652...) and zips `switch/nplus-nx/` with the NRO, `renut.toml` and `game_root/`. Not published: `release/nplus-nx.nro` holds the recompiled game code (see the owner's release rules).
+The web installer page for NPlus-nx (N+ on the Switch), a copy of renut_nx_ultimate_installer (2026-11-29) with N+'s `game.json` and `release/` from `tools/make_release.py`. N+ compiles its shaders at run time from HLSL in its data (D3DX), so no game file holds a shader container: `"shaders": false`, and the NRO carries its 17 translated shaders (the everyday build). The page checks the player's copy (27 files, `default.xex` SHA-256 ebeb5652...) and zips `switch/nplus-nx/` with the NRO, `renut.toml` and `game_root/`. `release/nplus-nx.nro` is not in git (it holds the recompiled game code): `.github/workflows/installer-pages.yml` downloads it from the GitHub release `release-<manifest version>` into the site at deploy and checks it against the manifest's `nro_sha256`.
 
 Test locally: `python serve.py 8193 .` and open http://127.0.0.1:8193/ in Chrome.
 
