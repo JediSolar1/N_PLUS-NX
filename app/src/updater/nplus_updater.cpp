@@ -52,7 +52,7 @@ enum class Stage {
   kFailed,       // the download or the install failed: a message, dismissed
 };
 
-enum class Choice { kNone, kDownload, kNotNow, kSkip, kCancel, kRestart, kLater, kDismiss };
+enum class Choice { kNone, kDownload, kDownloadKeepBackup, kNotNow, kSkip, kCancel, kRestart, kLater, kDismiss };
 
 class Updater {
  public:
@@ -86,6 +86,10 @@ class Updater {
   std::string backup_name() {
     std::lock_guard<std::mutex> lock(mutex_);
     return backup_name_;
+  }
+  bool kept_backup() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return kept_backup_;
   }
   std::string nro_path() {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -183,7 +187,13 @@ class Updater {
       std::ofstream(skip_file, std::ios::trunc) << rel.tag << "\n";
       REXLOG_INFO("[update] the player skipped {}", rel.tag);
     }
-    if (a != Choice::kDownload) {
+    // The owner's choice (2026-12-07): A installs and deletes the old NRO; Y installs and keeps it as nplus-nx.nro.bak.
+    const bool keep_backup = a == Choice::kDownloadKeepBackup;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      kept_backup_ = keep_backup;
+    }
+    if (a != Choice::kDownload && !keep_backup) {
       if (a == Choice::kNotNow) REXLOG_INFO("[update] the player said not now");
       stage.store(Stage::kIdle);
       net::End();
@@ -232,7 +242,10 @@ class Updater {
       return;
     }
     std::remove(skip_file.c_str());
-    REXLOG_INFO("[update] {} installed at {} (SHA-256 {}); the old NRO is {}.bak", rel.tag, self, sha, self);
+    // The swap always goes through the backup (a failed rename puts the old NRO back); with A it is deleted after.
+    if (!keep_backup) std::remove((self + ".bak").c_str());
+    REXLOG_INFO("[update] {} installed at {} (SHA-256 {}); the old NRO {}", rel.tag, self, sha,
+                keep_backup ? "is " + self + ".bak" : std::string("was deleted"));
     stage.store(Stage::kInstalled);
     if (WaitAnswer() == Choice::kRestart) {
       stage.store(Stage::kIdle);
@@ -252,6 +265,7 @@ class Updater {
   Choice answer_ = Choice::kNone;
   ReleaseInfo release_;
   std::string message_, backup_name_, nro_path_;
+  bool kept_backup_ = false;
 };
 
 Updater* g_updater = nullptr;  // made once, never freed: its thread is detached
@@ -266,6 +280,7 @@ const ImGuiKey kButtons[] = {ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight
 constexpr ImGuiKey kA = ImGuiKey_GamepadFaceRight;
 constexpr ImGuiKey kB = ImGuiKey_GamepadFaceDown;
 constexpr ImGuiKey kX = ImGuiKey_GamepadFaceUp;
+constexpr ImGuiKey kY = ImGuiKey_GamepadFaceLeft;
 
 class UpdaterDialog final : public rex::ui::ImGuiDialog {
  public:
@@ -350,11 +365,14 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
                 rel.name.empty() || rel.name == rel.tag ? "" : rel.name.c_str());
     if (rel.size) ImGui::TextDisabled("Download: %s from GitHub", Megabytes(rel.size).c_str());
     ImGui::Spacing();
-    ImGui::TextWrapped("Download and install it? The current NRO is kept as a backup.");
+    ImGui::TextWrapped("Download and install it?");
     ImGui::Spacing();
     ImGui::Separator();
-    ImGui::Text("(A) Download    (B) Not now    (X) Skip this version");
+    ImGui::Text("(A) Install (replaces this version)");
+    ImGui::Text("(Y) Install and keep this version as a backup");
+    ImGui::Text("(B) Not now    (X) Skip this version");
     if (Pressed(kA, ImGuiKey_Enter)) g_updater->Reply(Choice::kDownload);
+    else if (Pressed(kY)) g_updater->Reply(Choice::kDownloadKeepBackup);
     else if (Pressed(kB, ImGuiKey_Escape)) g_updater->Reply(Choice::kNotNow);
     else if (Pressed(kX)) g_updater->Reply(Choice::kSkip);
   }
@@ -375,9 +393,12 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
   void DrawInstalled() {
     ImGui::Text("N+ %s is installed.", g_updater->release().version.c_str());
     ImGui::Spacing();
-    ImGui::TextWrapped("Restart now to play it? Progress not yet saved by the game is lost. The previous NRO is kept "
-                       "next to it as %s.",
-                       g_updater->backup_name().c_str());
+    if (g_updater->kept_backup())
+      ImGui::TextWrapped("Restart now to play it? Progress not yet saved by the game is lost. The previous NRO is "
+                         "kept next to it as %s.",
+                         g_updater->backup_name().c_str());
+    else
+      ImGui::TextWrapped("Restart now to play it? Progress not yet saved by the game is lost.");
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Text("(A) Restart now    (B) Later (used at the next start)");
