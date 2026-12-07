@@ -200,6 +200,10 @@ endif()
 # renut-ultimate (2026-11-20, port 193): the game's name in the build stamp (src/build_stamp.cpp) and the NRO's title. A
 # port sets its own here.
 set(RENUT_GAME_NAME "N+")  # nplus-nx
+# nplus-nx (2026-12-07): the NRO's version, set here only. It is the NRO's metadata version and the one the in-game
+# updater (src/updater) compares with GitHub's latest release, whose tag must be release-<this version> with the asset
+# nplus-nx.nro: a release is made by raising this, building, and publishing release-<version> (README "Releases").
+set(NPLUS_VERSION "0.1.0")
 
 # pokersmash-nx (2026-11-25): the number of bulk-copy shards, set here only. tools/localize_native.py reads this line
 # (one app/generated/hot/banjo_hot_bulk_<k>.inc per shard) and each shard k is compiled by src/cpu/banjo_hot_shard_<k>.cpp
@@ -223,6 +227,8 @@ set(RENUT_SOURCES
     src/game_menu.cpp  # blur-nx (2026-11-18): the game menu (A+B+X+Y+L+R on the Switch, F8 on the PC)
     src/gamer_picture.cpp  # pokersmash-nx (2026-11-25): the gamer picture from a Switch user's icon (keys off here)
     src/shader_prep_screen.cpp  # S4ep2-XBLA-nx: the "Preparing shaders" screen (s4ep2_prepare_shaders_list)
+    src/updater/nplus_updater.cpp  # nplus-nx (2026-12-07): the in-game updater (update_check); its network part below
+    src/updater/nplus_update_logic.cpp
     src/blur_small_alloc.cpp  # blur-nx (2026-11-17, #220; port 151): small C++ allocations per thread (Switch; 32 MB)
     # katamari-nx (2026-10-31): DLC packages in the "dlc" folder next to the NRO installed at start (reNut upstream's).
     src/renut_engine/dlc_install.cpp
@@ -1090,6 +1096,29 @@ if(REXGLUE_PLATFORM_SWITCH)
     endif()
 endif()
 
+# nplus-nx (2026-12-07, the owner's request): the in-game updater (src/updater/nplus_updater.h). Its network side uses
+# devkitPro's switch-curl (`dkp-pacman -S switch-curl`), whose TLS is the console's ssl service. Without that package
+# the NRO builds as before, with no updater (a warning says so).
+target_compile_definitions(renut PRIVATE NPLUS_VERSION="${NPLUS_VERSION}")
+if(REXGLUE_PLATFORM_SWITCH)
+    option(NPLUS_UPDATER "The in-game updater: GitHub's latest release offered at start (switch-curl)" ON)
+    set(NPLUS_UPDATE_REPO "JediSolar1/N_PLUS-NX" CACHE STRING "The GitHub repository whose releases the updater reads")
+    find_library(NPLUS_CURL_LIBRARY NAMES curl PATHS "${DEVKITPRO}/portlibs/switch/lib" NO_DEFAULT_PATH)
+    if(NPLUS_UPDATER AND NPLUS_CURL_LIBRARY AND EXISTS "${DEVKITPRO}/portlibs/switch/include/curl/curl.h")
+        target_sources(renut PRIVATE src/updater/nplus_update_net_switch.cpp)
+        set_source_files_properties(src/updater/nplus_update_net_switch.cpp src/updater/nplus_update_logic.cpp
+                                    PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+        target_include_directories(renut PRIVATE "${DEVKITPRO}/portlibs/switch/include")
+        target_compile_definitions(renut PRIVATE NPLUS_UPDATER=1 NPLUS_UPDATE_REPO="${NPLUS_UPDATE_REPO}")
+        # switch-curl's own dependencies after it: zlib and libnx (sockets, ssl, csrng).
+        target_link_libraries(renut PRIVATE "${NPLUS_CURL_LIBRARY}" z nx)
+        message(STATUS "nplus updater: on (${NPLUS_UPDATE_REPO}, version ${NPLUS_VERSION}, ${NPLUS_CURL_LIBRARY})")
+    elseif(NPLUS_UPDATER)
+        message(WARNING "nplus updater: devkitPro's switch-curl is not installed (dkp-pacman -S switch-curl): the NRO "
+                        "is built without the in-game updater")
+    endif()
+endif()
+
 # Nintendo Switch: renut.nro next to the ELF. On the SD card it goes in
 # sdmc:/switch/banjo-nx/ with the extracted disc in game_root/ beside it.
 if(REXGLUE_PLATFORM_SWITCH)
@@ -1123,7 +1152,7 @@ if(REXGLUE_PLATFORM_SWITCH)
     rexglue_switch_add_nro(renut
         NAME "${RENUT_GAME_NAME}"  # port 193: set once, above
         AUTHOR "JediSolar"  # nplus-nx
-        VERSION "0.1.0"
+        VERSION "${NPLUS_VERSION}"  # nplus-nx (2026-12-07): set once, above (the updater compares it)
         ${RENUT_ICON_ARG})
 endif()
 

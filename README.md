@@ -151,6 +151,7 @@ Edit **`sdmc:/switch/nplus-nx/renut.toml`**, next to the NRO, while the game is 
 | `input_xbox_layout` | `true` | Face buttons follow Xbox positions; `false` maps them by letter |
 | `input_joycon_sideways` | `true` | Uses a sideways grip for single Joy-Cons |
 | `input_joycon_sideways_stick` | `true` | Rotates a single Joy-Con's stick input for that grip |
+| `update_check` | `true` | At start, checks GitHub for a newer release and asks before downloading it; `false` disables the check |
 | `banjo_show_fps` | Optional | Add `banjo_show_fps = true` to show the FPS counter |
 
 With the default positional layout, the bottom Switch **B** button acts as Xbox **A**, and the right Switch **A**
@@ -164,6 +165,20 @@ The shipped settings enable diagnostic logs in `sdmc:/switch/nplus-nx/logs/`. De
 `renut_play.toml` with diagnostics disabled; copy it as `renut.toml` if available.
 
 ## Updating and saves
+
+### In-game updates
+
+When the console is online, the game checks this repository's latest GitHub release in the background at start
+(the boot does not wait). If that release is newer than the installed NRO, a window over the game offers it:
+**A** downloads it, **B** asks again next time and **X** skips that version. Nothing is downloaded unless you press
+**A**. The download is checked against the release's SHA-256 and size; the previous NRO is kept next to the new one
+as `nplus-nx.nro.bak`. Then **A** restarts into the new version or **B** keeps playing and uses it at the next
+start. Offline, or when GitHub cannot be reached, nothing is shown. Set `update_check = false` in `renut.toml` to
+turn the check off. The updater replaces only the NRO; game files, saves and `renut.toml` stay as they are.
+
+To roll back, rename `nplus-nx.nro.bak` to `nplus-nx.nro` (and add `update_check = false` if you want to stay on it).
+
+### Updating by hand
 
 Close the game and back up **`sdmc:/switch/nplus-nx/renut/`** and your `renut.toml` before replacing files.
 The `renut/` folder holds the port's user/profile data; keep it when updating.
@@ -214,6 +229,14 @@ workflow downloads it from the GitHub release tagged `release-<version>` (the `v
 For a new release, run `tools/make_release.py` ([installer documentation](installer/README.md)), publish a GitHub
 release tagged `release-<version>` with the new `nplus-nx.nro` attached, then push the manifest to `main` (or run the
 "Installer page" workflow by hand if the manifest was pushed first).
+
+The in-game updater compares the NRO's compiled version, `NPLUS_VERSION` in `app/CMakeLists.txt` (also the NRO's
+metadata version), with the latest release's tag. So before building a release, raise `NPLUS_VERSION` to the new
+version and tag the release `release-<that version>` (numbers only, such as `release-0.2.0`) with the asset named
+exactly `nplus-nx.nro`. Drafts and prereleases are never offered. The updater checks downloads against the asset's
+SHA-256 digest reported by GitHub, falling back to `installer/release/manifest.json` at the release's tag. The Switch
+build needs devkitPro's `switch-curl` (`dkp-pacman -S switch-curl`); without it the NRO is built without the updater
+and CMake prints a warning.
 
 | Documentation | What it covers |
 | --- | --- |

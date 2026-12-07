@@ -15,6 +15,10 @@ input_joycon_sideways = true
 # With it, a single Joy-Con's stick is turned for the sideways grip.
 input_joycon_sideways_stick = true
 
+# At start, ask GitHub whether a newer version of this NRO has been released, and offer it (nothing is downloaded
+# unless you say yes; offline, nothing happens). false: no check.
+update_check = true
+
 # Button mapping for each player: the Switch buttons that press each Xbox button. Empty = default.
 # Buttons: A B X Y L R ZL ZR PLUS MINUS LSTICK RSTICK UP DOWN LEFT RIGHT SL SR NONE. Example: a = "B, ZR"
 
