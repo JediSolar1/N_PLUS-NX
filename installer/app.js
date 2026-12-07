@@ -1,10 +1,11 @@
-// renut_nx_ultimate_installer: the page. The player chooses their disc image (lib/xiso.js) or the folder the game was
-// extracted to, and the DLC packages if the port takes them; worker.js makes the Switch package from them (the shaders,
+// renut_nx_ultimate_installer: the page. The player chooses their game file (an Xbox Live Arcade LIVE package, read by
+// lib/stfs.js, or a disc image, lib/xiso.js) or the folder the game was extracted to, and the DLC packages if the port takes them; worker.js makes the Switch package from them (the shaders,
 // the LZ4-packed files: lib/install.js) and sw.js serves it as a download. Everything game-specific comes from
 // game.json and release/manifest.json.
 // From rr6-nx-installer's and kameo-nx-installer's app.js (bejeweled3-nx-installer's, ChanseyIsTheBest;
 // nfsmw-nx-installer's download flow, StevensND; GPL-3.0).
 import { listXiso } from './lib/xiso.js';
+import { readStfs } from './lib/stfs.js';
 import { checkGameFiles, describeProblems, optionalPaths } from './lib/game_check.js';
 import { checkUpdate, updateFromPackage } from './lib/update.js';
 
@@ -79,7 +80,7 @@ async function choose(list, what) {
   chosen.textContent = `${what}: ${list.length} files, ${formatSize(total)}`;
   const xex = list.find((e) => e.path.toLowerCase() === 'default.xex');
   if (!xex) {
-    show('bad', 'No default.xex: choose the folder the game disc was extracted to, or the disc image.');
+    show('bad', 'No default.xex: choose the XBLA game file (its LIVE package) or the folder it was extracted to.');
     return;
   }
   show('', 'Checking default.xex...');
@@ -245,18 +246,38 @@ isoInput.addEventListener('change', async (event) => {
   const [file] = event.target.files;
   event.target.value = '';
   if (!file) return;
-  const read = async (offset, length) => new Uint8Array(await file.slice(offset, offset + length).arrayBuffer());
+  const read = readerOf(file);
   try {
+    // 2026-12-07: an Xbox Live Arcade game is a LIVE package (a file with no extension, named by its hash), read here
+    // with lib/stfs.js; its files are copied out as Blobs (N+'s are about 13 MB) for the checks and the worker
+    const magic = file.size >= 0x1000 ? String.fromCharCode(...await read(0, 4)) : '';
+    if (magic === 'LIVE' || magic === 'PIRS' || magic === 'CON ') {
+      entries = null;
+      updateCreate();
+      chosen.textContent = `${file.name}: reading the package...`;
+      show('', 'Reading the Xbox 360 package...');
+      const pkg = await readStfs(read, file.size);
+      // the game's files: those under the folder that holds default.xex (the package's root in an XBLA game)
+      const xex = pkg.files.find((f) => /(^|\/)default\.xex$/i.test(f.path));
+      const base = xex ? xex.path.slice(0, -'default.xex'.length) : '';
+      const list = [];
+      for (const f of pkg.files.filter((x) => x.path.startsWith(base))) {
+        list.push({ path: f.path.slice(base.length), size: f.size, file: new Blob([await f.read()]) });
+      }
+      await choose(list, pkg.name ? `${pkg.name} (${file.name})` : file.name);
+      return;
+    }
     const files = await listXiso(read, file.size);
     if (!files) {
       entries = null;
       updateCreate();
-      show('bad', `${file.name} is not an Xbox 360 disc image.`);
+      show('bad', `${file.name} is not an Xbox 360 game package: choose the XBLA game file (a LIVE package, the file ` +
+           'with a long name of letters and digits and no extension) or the folder it was extracted to.');
       return;
     }
     await choose(files.map((f) => ({ path: f.path, size: f.size, file, offset: f.offset })), file.name);
   } catch (error) {
-    show('bad', error.message);
+    show('bad', `${file.name}: ${error.message}`);
   }
 });
 

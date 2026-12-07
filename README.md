@@ -59,9 +59,9 @@ results than some of the older testing pages.
 
 ## Web installer
 
-The installer combines the Switch program, its settings and **your own extracted game files** into
-**`nplus-nx.zip`**, ready to extract onto an SD card. Using a complete hosted installer does not require a Switch
-compiler toolchain. Python is needed if you use this repository's tool to extract your Xbox 360 package first.
+The installer combines the Switch program, its settings and **your own game files** into **`nplus-nx.zip`**, ready
+to extract onto an SD card. It reads your Xbox Live Arcade game file (the LIVE package) directly in the browser, so
+nothing needs to be extracted or installed first.
 
 **Open the installer:** [jedisolar1.github.io/N_PLUS-NX](https://jedisolar1.github.io/N_PLUS-NX/)
 
@@ -85,17 +85,18 @@ NRO, so there is no browser shader-compilation step. This configuration uses no 
 - A Nintendo Switch set up to run homebrew, such as with Atmosphère, and access to its SD card.
 - The [hosted installer](https://jedisolar1.github.io/N_PLUS-NX/) (or, for development, a locally built NRO and the [local installer setup](#running-the-installer-locally)).
 
-### 1. Extract your game
+### 1. Find your game file
 
-From the root of a copy of this repository, run the following with Python, replacing the example package path:
+N+ is an Xbox Live Arcade game: its **XBLA game file** is a LIVE package with a long name of letters and digits and
+**no file extension**, kept in the game's `5841085C\000D0000\` folder (copied from the console's
+`Content\<profile>\5841085C\000D0000\`). For example:
 
-```powershell
-python tools/stfs_extract.py "C:\Games\NPlus\your-owned-package" "C:\Games\NPlus-extracted"
+```text
+...\5841085C\000D0000\6AC90DB8C28AD3284860400B801F8A8C825095C058
 ```
 
-Select the actual LIVE/STFS package file; it may have a long name with no extension. The output should contain
-`default.xex`, `Data0.zip`, `Data1.zip` and the remaining extracted files. **Keep all 27 files**, and leave
-`Data0.zip` and `Data1.zip` intact. You do not need to extract those two ZIPs.
+The installer reads this file as it is. It holds `default.xex`, `Data0.zip`, `Data1.zip` and the rest of the game's
+**27 files**.
 
 The supported executable is version **0.0.1.4**, with this SHA-256:
 
@@ -106,11 +107,17 @@ ebeb5652d9de8264df228aac16136d5f0aec5cb91310de0c406982af29a43f5e
 Every game address in this port belongs to that executable. A different or modified `default.xex` will be refused.
 See [local inputs](docs/local-inputs.md) for more detail.
 
+If you have already extracted the package to a folder (for example with
+`python tools/stfs_extract.py "<package>" "<folder>"`), the installer also takes that folder: keep all 27 files, and
+leave `Data0.zip` and `Data1.zip` intact.
+
 ### 2. Create the package
 
 1. Open the installer in your desktop browser.
-2. Click **Choose an extracted folder** and select the folder containing `default.xex` directly. For N+, use this folder option with your extracted LIVE package.
-3. Wait for the supported-game message. The page checks the executable's SHA-256 and all 27 expected files' presence and sizes.
+2. Click **Choose the XBLA game file** and select your LIVE package file (the one with no extension). If you extracted
+   it instead, click **Choose an extracted folder** and select the folder containing `default.xex` directly.
+3. Wait for the supported-game message. The page reads the package, then checks the executable's SHA-256 and all 27
+   expected files' presence and sizes.
 4. Click **Create nplus-nx.zip**. Keep the page open until it reports completion and your browser finishes the download.
 
 ### 3. Copy it to the SD card
@@ -124,11 +131,11 @@ sdmc:/
     └── nplus-nx/
         ├── nplus-nx.nro          Switch program
         ├── renut.toml            Settings
-        └── game_root/            Your extracted game files
+        └── game_root/            Your game files
             ├── default.xex
             ├── Data0.zip
             ├── Data1.zip
-            └── ...               The remaining extracted files
+            └── ...               The remaining game files
 ```
 
 ### 4. Start the game
@@ -175,9 +182,9 @@ so reapply personal settings afterward. Custom-level save and reload behavior st
 
 | Problem | What to check |
 | --- | --- |
-| No `default.xex` found | Extract the LIVE/STFS package first, then select the folder containing `default.xex` directly |
+| Not an Xbox 360 game package, or no `default.xex` found | Choose the LIVE package itself (the file with no extension in `5841085C\000D0000\`), or a folder containing `default.xex` directly |
 | Executable not supported | Use the original TU0 executable with the hash above; other builds are not compatible |
-| Missing files or wrong sizes | Extract the complete package again; keep all 27 files and both data ZIPs intact |
+| Missing files or wrong sizes | Copy the LIVE package from the console again (it may be incomplete); with a folder, extract the complete package again and keep all 27 files and both data ZIPs intact |
 | Game validates, but package creation fails | Reload the page with a hard refresh (an older cached copy may not match the current release); if it persists, open an issue with the error shown on the page |
 | Workers or downloads fail to start | Open the page directly in desktop Chrome, Edge or Firefox and allow its download; use the local server below for testing |
 | Game fails to start from hbmenu | Use title override with R and check the SD layout for an extra nested `switch/` folder |
