@@ -203,7 +203,7 @@ set(RENUT_GAME_NAME "N+")  # nplus-nx
 # nplus-nx (2026-12-07): the NRO's version, set here only. It is the NRO's metadata version and the one the in-game
 # updater (src/updater) compares with GitHub's latest release, whose tag must be release-<this version> with the asset
 # nplus-nx.nro: a release is made by raising this, building, and publishing release-<version> (README "Releases").
-set(NPLUS_VERSION "0.1.0")
+set(NPLUS_VERSION "0.1.1")
 
 # pokersmash-nx (2026-11-25): the number of bulk-copy shards, set here only. tools/localize_native.py reads this line
 # (one app/generated/hot/banjo_hot_bulk_<k>.inc per shard) and each shard k is compiled by src/cpu/banjo_hot_shard_<k>.cpp
