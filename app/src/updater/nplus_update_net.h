@@ -32,6 +32,9 @@ bool HttpDownload(const std::string& url, const std::string& path, std::atomic<b
 bool InstallFile(const std::string& downloaded, const std::string& target, const std::string& backup,
                  std::string& why);
 
+// Whether Y is held on any controller (handheld or any player), read from HID: the SDK's ImGui input has no Y.
+bool PadYDown();
+
 // This NRO's path as the homebrew loader gave it (argv[0]), empty when it is not a file on the SD card.
 std::string SelfNroPath();
 

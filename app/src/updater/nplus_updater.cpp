@@ -60,8 +60,11 @@ class Updater {
   std::atomic<uint64_t> done{0}, total{0};
   std::atomic<bool> cancel{false};
 
+  // The thread is kept, never detached: on the Switch a detach of a thread that has already ended (an offline or
+  // skipped check ends at once) did not return, and the boot stopped there (Ryujinx, 2026-12-07). The Updater is never
+  // freed, so neither is the std::thread.
   void Start() {
-    std::thread([this] { Run(); }).detach();
+    thread_ = std::thread([this] { Run(); });
   }
 
   void Reply(Choice a) {
@@ -260,6 +263,9 @@ class Updater {
   std::atomic<bool> restart_requested_{false};
 
  private:
+  std::thread thread_;
+
+ private:
   std::mutex mutex_;
   std::condition_variable cv_;
   Choice answer_ = Choice::kNone;
@@ -268,7 +274,7 @@ class Updater {
   bool kept_backup_ = false;
 };
 
-Updater* g_updater = nullptr;  // made once, never freed: its thread is detached
+Updater* g_updater = nullptr;  // made once, never freed (its thread is never joined)
 
 const ImGuiKey kButtons[] = {ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight, ImGuiKey_GamepadFaceUp,
                              ImGuiKey_GamepadFaceLeft, ImGuiKey_GamepadStart,     ImGuiKey_GamepadBack,
@@ -280,7 +286,8 @@ const ImGuiKey kButtons[] = {ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight
 constexpr ImGuiKey kA = ImGuiKey_GamepadFaceRight;
 constexpr ImGuiKey kB = ImGuiKey_GamepadFaceDown;
 constexpr ImGuiKey kX = ImGuiKey_GamepadFaceUp;
-constexpr ImGuiKey kY = ImGuiKey_GamepadFaceLeft;
+// Y is not one of the SDK's ImGui keys on the Switch (switch_imgui_input.h leaves it to the game), so it is read from
+// the controllers directly (net::PadYDown) and taken when it goes down.
 
 class UpdaterDialog final : public rex::ui::ImGuiDialog {
  public:
@@ -347,6 +354,12 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
       if (ImGui::IsKeyDown(k)) return true;
     return false;
   }
+  bool YPressed() {
+    const bool down = net::PadYDown();
+    const bool pressed = armed_ && down && !y_was_down_;
+    y_was_down_ = down;
+    return pressed;
+  }
   bool Pressed(ImGuiKey pad, ImGuiKey key = ImGuiKey_None) const {
     return armed_ && (ImGui::IsKeyPressed(pad, false) || (key != ImGuiKey_None && ImGui::IsKeyPressed(key, false)));
   }
@@ -372,7 +385,7 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
     ImGui::Text("(Y) Install and keep this version as a backup");
     ImGui::Text("(B) Not now    (X) Skip this version");
     if (Pressed(kA, ImGuiKey_Enter)) g_updater->Reply(Choice::kDownload);
-    else if (Pressed(kY)) g_updater->Reply(Choice::kDownloadKeepBackup);
+    else if (YPressed()) g_updater->Reply(Choice::kDownloadKeepBackup);
     else if (Pressed(kB, ImGuiKey_Escape)) g_updater->Reply(Choice::kNotNow);
     else if (Pressed(kX)) g_updater->Reply(Choice::kSkip);
   }
@@ -419,6 +432,7 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
 
   bool blocking_ = false;  // this window has the controllers (rex::ui::SetGameInputBlocked)
   bool armed_ = false;     // every button was up since it opened
+  bool y_was_down_ = true; // Y held when the window came up is not a press
 };
 
 }  // namespace

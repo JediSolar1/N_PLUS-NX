@@ -238,6 +238,18 @@ bool InstallFile(const std::string& downloaded, const std::string& target, const
   return true;
 }
 
+bool PadYDown() {
+  // padInitializeAny: handheld and players 1 to 8. Only reads the shared HID state the SDK's input driver set up.
+  static PadState pad;
+  static bool ready = false;
+  if (!ready) {
+    padInitializeAny(&pad);
+    ready = true;
+  }
+  padUpdate(&pad);
+  return (padGetButtons(&pad) & HidNpadButton_Y) != 0;
+}
+
 std::string SelfNroPath() {
   if (!__system_argv || !__system_argv[0]) return {};
   std::string path = __system_argv[0];
