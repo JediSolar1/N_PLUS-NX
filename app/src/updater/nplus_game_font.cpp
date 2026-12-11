@@ -119,8 +119,10 @@ bool ReadZipEntry(const std::vector<uint8_t>& zip, const std::string& name, std:
 bool ParseGameFont(const std::vector<uint8_t>& font_file, const std::vector<uint8_t>& png_file, BitmapFont& out,
                    std::string& why) {
   out = BitmapFont{};
-  // The glyph table, big-endian: version, pixel size, glyph count, then 60 bytes a glyph (the character, the quad's
-  // four corners' texture coordinates, the top's offset from the baseline, width, height, advance).
+  // The glyph table, big-endian: version, pixel size, glyph count, then 60 bytes a glyph: +0 the character, +4 the
+  // texture page (0), +8 the quad's corners' normalised u, v (top left, top right, bottom left, bottom right), +40 an x
+  // offset (0), +44 the top's offset from the baseline (-24 at size 24), +48 width, +52 height, +56 advance. Checked on
+  // every glyph of the English s24 and s12 fonts (2026-12-11).
   if (font_file.size() < 12 || Be32(&font_file[0]) != 1) {
     why = "not a version 1 .font";
     return false;
@@ -159,8 +161,8 @@ bool ParseGameFont(const std::vector<uint8_t>& font_file, const std::vector<uint
     g.code = Be32(r);
     float xs[4], ys[4];
     for (int c = 0; c < 4; ++c) {
-      xs[c] = BeFloat(r + 4 + c * 8);
-      ys[c] = BeFloat(r + 8 + c * 8);
+      xs[c] = BeFloat(r + 8 + c * 8);
+      ys[c] = BeFloat(r + 12 + c * 8);
     }
     float x0 = *std::min_element(xs, xs + 4), x1 = *std::max_element(xs, xs + 4);
     float y0 = *std::min_element(ys, ys + 4), y1 = *std::max_element(ys, ys + 4);
@@ -169,10 +171,10 @@ bool ParseGameFont(const std::vector<uint8_t>& font_file, const std::vector<uint
     }
     g.x = int(std::lround(x0));
     g.y = int(std::lround(y0));
-    g.y_offset = BeFloat(r + 36);
-    g.w = int(Be32(r + 40));
-    g.h = int(Be32(r + 44));
-    g.advance = BeFloat(r + 48);
+    g.y_offset = BeFloat(r + 44);
+    g.w = int(Be32(r + 48));
+    g.h = int(Be32(r + 52));
+    g.advance = BeFloat(r + 56);
     if (g.w < 0 || g.h < 0 || g.w > 512 || g.h > 512 || g.x < 0 || g.y < 0 || g.x + g.w > w || g.y + g.h > h ||
         !(g.advance >= 0 && g.advance < 512)) {
       why = "glyph " + std::to_string(g.code) + " is outside the texture";
