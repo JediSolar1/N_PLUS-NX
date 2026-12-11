@@ -103,7 +103,7 @@ change both sides together.
 
 | Path | What it does |
 |---|---|
-| `index.html`, `app.js` | the page: the game (a disc image, `lib/xiso.js`, or a folder), the DLC, the options |
+| `index.html`, `app.js` | the page: the game (an XBLA LIVE package, `lib/stfs.js`, a disc image, `lib/xiso.js`, or a folder), the DLC, the options |
 | `lib/game_check.js` | whether the chosen copy is whole: the build's `game_files`, what is missing named |
 | `lib/stfs.js`, `lib/update.js`, `lib/xexp.js`, `wasm/xexp` | a title update: its package read, checked and placed; its patch applied to `default.xex`'s image |
 | `worker.js` | runs `lib/install.js` off the page's thread and streams the zip to `sw.js` |

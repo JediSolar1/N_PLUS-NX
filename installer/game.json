@@ -8,7 +8,7 @@
   "needs": ["default\\.xex", "Data0\\.zip", "Data1\\.zip"],
   "dlc": false,
   "texts": {
-    "game": "Your Xbox 360 copy of N+ (Xbox Live Arcade, title 5841085C, no title update), extracted from its LIVE package to a folder (<code>tools/stfs_extract.py</code>): the folder with <code>default.xex</code>, <code>Data0.zip</code> and <code>Data1.zip</code>.",
+    "game": "Your Xbox 360 copy of N+ (Xbox Live Arcade, title 5841085C, no title update): its LIVE package, the file with no extension the console keeps in <code>Content/&lt;profile&gt;/5841085C/000D0000/</code> (a long name of letters and digits), or the folder it was extracted to (<code>tools/stfs_extract.py</code>) with <code>default.xex</code>, <code>Data0.zip</code> and <code>Data1.zip</code>.",
     "settings": "The game reads its settings from <code>renut.toml</code> next to the NRO; the package carries the shipped one.",
     "footer": "N+ is a trademark of its owners. Not affiliated with or endorsed by them, Microsoft or Nintendo."
   }
