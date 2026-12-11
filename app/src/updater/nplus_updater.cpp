@@ -407,6 +407,9 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
   static constexpr Badge kBadgeX{"X", IM_COL32(58, 118, 222, 255), kInk};
   static constexpr Badge kBadgeY{"Y", kYellow, kInk};
 
+  // Where the middle of a capital letter sits, as a share of the font size below the text's top (N+'s font).
+  static constexpr float kCapMid = 0.77f;
+
   struct Panel {
     ImDrawList* dl;
     ImVec2 o;  // the panel's top left
@@ -436,7 +439,7 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
       float x = x0 + (x1 - x0 - tw) * 0.5f;
       for (size_t i = 0; i < parts.size(); ++i) {
         if (i) {
-          const float d = size * 0.18f, cy = y + size * 0.42f;
+          const float d = size * 0.22f, cy = y + size * kCapMid;
           dl->AddRectFilled(P(x + (gap - d) * 0.5f, cy - d * 0.5f), P(x + (gap + d) * 0.5f, cy + d * 0.5f), col);
           x += gap;
         }
@@ -473,13 +476,18 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
     }
     void Button(float x0, float y0, float x1, float y1, const Badge& b, const char* label, bool primary) const {
       Bevel(x0, y0, x1, y1, 14, primary ? kYellow : 0, primary ? 0 : kFrame, 2.5f);
-      const ImVec2 c = P(x0 + 34, (y0 + y1) * 0.5f);
+      const float mid = (y0 + y1) * 0.5f;
+      const ImVec2 c = P(x0 + 34, mid);
       dl->AddCircleFilled(c, 15 * u, b.fill, 24);
       dl->AddCircle(c, 15 * u, kInk, 24, 2.0f * u);
       const ImVec2 ls = Size(b.letter, 22);
-      dl->AddText(font, 22 * u, ImVec2(c.x - ls.x * 0.5f, c.y - ls.y * 0.5f), b.letter_col, b.letter);
-      const ImVec2 ts = Size(label, 24);
-      Text(x0 + 62, (y0 + y1) * 0.5f - ts.y / u * 0.5f, 24, primary ? kInk : kText, label);
+      dl->AddText(font, 22 * u, P(x0 + 34 - ls.x / u * 0.5f, mid - 22 * kCapMid), b.letter_col, b.letter);
+      // Shrink a label that is wider than the room right of the badge.
+      const float room = x1 - x0 - 62 - 18;
+      float size = 24;
+      const float width = Size(label, size).x / u;
+      if (width > room) size = 24 * room / width;
+      Text(x0 + 62, mid - size * kCapMid, size, primary ? kInk : kText, label);
     }
     void Footer(const char* t) const {
       dl->AddRectFilled(P(10, 404), P(778, 442), kStrip);
