@@ -231,12 +231,16 @@ matching `release/manifest.json`.
 ### Publishing a release
 
 [.github/workflows/installer-pages.yml](.github/workflows/installer-pages.yml) deploys `installer/` to GitHub Pages
-on every push to `main` that touches it (Settings, Pages, source "GitHub Actions"). The NRO is excluded from git: the
-workflow downloads it from the GitHub release tagged `release-<version>` (the `version` in
-`installer/release/manifest.json`), checks it against the manifest's `nro_sha256` and fails the deploy on a mismatch.
-For a new release, run `tools/make_release.py` ([installer documentation](installer/README.md)), publish a GitHub
-release tagged `release-<version>` with the new `nplus-nx.nro` attached, then push the manifest to `main` (or run the
-"Installer page" workflow by hand if the manifest was pushed first).
+on every push to `main` that touches it and every time a release is published (Settings, Pages, source "GitHub
+Actions"). The NRO is excluded from git. The workflow always serves the NRO from the repository's **latest** release,
+the one GitHub marks "Latest" (never a draft or prerelease), which is also the one the in-game updater offers. It checks
+the file against the SHA-256 digest GitHub records for the asset and fails the deploy on a mismatch or a missing
+`nplus-nx.nro`, then writes that release's version and checksum into the page's copy of the manifest.
+
+For a new release that changes only the NRO, publish a GitHub release tagged `release-<version>` with the new build
+attached as exactly `nplus-nx.nro`; the page updates by itself. A release that also changes the game files, shaders
+or `renut.toml` still needs its manifest change on `main` (`tools/make_release.py`,
+[installer documentation](installer/README.md)).
 
 The in-game updater compares the NRO's compiled version, `NPLUS_VERSION` in `app/CMakeLists.txt` (also the NRO's
 metadata version), with the latest release's tag. So before building a release, raise `NPLUS_VERSION` to the new

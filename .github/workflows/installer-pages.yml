@@ -5,16 +5,21 @@
 # from the player's own game files).
 #
 # The NRO is not in the repository (release/*.nro is ignored: it holds the recompiled game code). It is a GitHub release
-# asset: the deploy downloads each build's NRO (manifest.json "nro") from the release tagged release-<manifest version>
-# (installer/release/manifest.json "version", so a new release needs only the manifest bump and a release of that tag),
-# checks it against the manifest's nro_sha256 and fails on a mismatch, and puts it at _site/release/<nro>, where the
-# page fetches it. Publish the release before pushing its manifest to main, or run this workflow by hand afterwards.
+# asset. 2026-12-11 (the owner: "make it so web installer always uses latest release"): the deploy takes each build's
+# NRO (manifest.json "nro") from the repository's latest release (GitHub's "Latest": no draft, no prerelease; the same
+# release the in-game updater offers), checks it against the SHA-256 digest GitHub records for that asset and fails on a
+# mismatch or a missing digest, puts it at _site/release/<nro>, and writes that release's version and the NRO's SHA-256
+# into the site's copy of release/manifest.json. Publishing a release redeploys the page by itself (on: release). The
+# rest of the manifest (the game files, the xex hash, renut.toml) still comes from main: a release that changes those
+# needs its manifest change on main as before.
 name: Installer page
 
 on:
   push:
     branches: [main]
     paths: ['installer/**', '.github/workflows/installer-pages.yml']
+  release:
+    types: [published, released, edited]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +38,8 @@ jobs:
       - id: vis
         run: echo "public=${{ github.event.repository.private == false }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
+        with:
+          ref: main  # a release event's own ref is its tag: the installer always comes from main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -42,7 +49,7 @@ jobs:
 
   deploy:
     needs: check
-    if: needs.check.outputs.public == 'true' && github.ref == 'refs/heads/main'
+    if: needs.check.outputs.public == 'true' && (github.ref == 'refs/heads/main' || github.event_name == 'release')
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -52,27 +59,44 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: The site folder (the installer without its tests and tools)
         run: |
           mkdir _site
           cp -r installer/. _site/
           rm -rf _site/test _site/tools _site/wasm/src
-      - name: The NRO from the release (checked against the manifest)
+      - name: The NRO from the latest release (checked against GitHub's digest)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="release-$(jq -r .version installer/release/manifest.json)"
-          jq -r '.builds[] | "\(.nro)\t\(.nro_sha256)"' installer/release/manifest.json | sort -u |
-          while IFS=$'\t' read -r nro sha; do
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > latest.json
+          tag=$(jq -r .tag_name latest.json)
+          version=${tag#release-}
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
+            echo "::error::the latest release's tag $tag is not release-<numbers>"
+            exit 1
+          fi
+          manifest=_site/release/manifest.json
+          jq --arg v "$version" '.version = $v' "$manifest" > manifest.tmp && mv manifest.tmp "$manifest"
+          for nro in $(jq -r '.builds[].nro' "$manifest" | sort -u); do
+            digest=$(jq -r --arg n "$nro" '.assets[] | select(.name == $n) | .digest // ""' latest.json)
+            sha=${digest#sha256:}
+            if [ -z "$digest" ] || [ "$sha" = "$digest" ] || [ ${#sha} -ne 64 ]; then
+              echo "::error::$tag has no asset $nro with a SHA-256 digest (attach it as exactly $nro)"
+              exit 1
+            fi
             echo "release/$nro from $tag"
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$nro" --dir _site/release --clobber
             got=$(sha256sum "_site/release/$nro" | cut -d' ' -f1)
             if [ "$got" != "$sha" ]; then
-              echo "::error::release/$nro from $tag has SHA-256 $got, the manifest names $sha"
+              echo "::error::release/$nro from $tag has SHA-256 $got, GitHub's digest is $sha"
               exit 1
             fi
-            echo "release/$nro: $got, as the manifest names it"
+            jq --arg n "$nro" --arg s "$got" '(.builds[] | select(.nro == $n) | .nro_sha256) = $s' "$manifest" \
+              > manifest.tmp && mv manifest.tmp "$manifest"
+            echo "release/$nro: $got (version $version)"
           done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
