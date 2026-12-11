@@ -203,7 +203,7 @@ set(RENUT_GAME_NAME "N+")  # nplus-nx
 # nplus-nx (2026-12-07): the NRO's version, set here only. It is the NRO's metadata version and the one the in-game
 # updater (src/updater) compares with GitHub's latest release, whose tag must be release-<this version> with the asset
 # nplus-nx.nro: a release is made by raising this, building, and publishing release-<version> (README "Releases").
-set(NPLUS_VERSION "0.1.1")
+set(NPLUS_VERSION "0.1.2")
 
 # pokersmash-nx (2026-11-25): the number of bulk-copy shards, set here only. tools/localize_native.py reads this line
 # (one app/generated/hot/banjo_hot_bulk_<k>.inc per shard) and each shard k is compiled by src/cpu/banjo_hot_shard_<k>.cpp
@@ -229,6 +229,9 @@ set(RENUT_SOURCES
     src/shader_prep_screen.cpp  # S4ep2-XBLA-nx: the "Preparing shaders" screen (s4ep2_prepare_shaders_list)
     src/updater/nplus_updater.cpp  # nplus-nx (2026-12-07): the in-game updater (update_check); its network part below
     src/updater/nplus_update_logic.cpp
+    src/updater/nplus_game_font.cpp  # nplus-nx (2026-12-11): N+'s UI font, read from the player's Data0.zip
+    src/updater/nplus_ui_font.cpp
+    src/nplus_port_credits.cpp  # nplus-nx (2026-12-11): "Port Credits: JediSolar1 (Github)" over the first minute
     src/blur_small_alloc.cpp  # blur-nx (2026-11-17, #220; port 151): small C++ allocations per thread (Switch; 32 MB)
     # katamari-nx (2026-10-31): DLC packages in the "dlc" folder next to the NRO installed at start (reNut upstream's).
     src/renut_engine/dlc_install.cpp
@@ -312,6 +315,8 @@ add_custom_target(renut_build_stamp
 add_dependencies(renut renut_build_stamp)
 target_include_directories(renut PRIVATE "${RENUT_BUILD_STAMP_DIR}")
 set_source_files_properties(src/build_stamp.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+# nplus-nx (2026-12-11): its own static stb_image (PNG only), as gamer_picture.cpp has.
+set_source_files_properties(src/updater/nplus_game_font.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # GPU_PLUGINS stages the emulated-GPU backend (rexgpu-xenos.dll) next to the exe.
 # It is only used when the gpu_plugin cvar is "xenos"; empty means no GPU at all
