@@ -11,6 +11,7 @@ N+'s order of work with the commands as this port runs them.
 | LLVM clang | 23.1 | `C:\Program Files\LLVM\bin` |
 | Python | 3.13 (with Pillow; `xxhash` optional: `tools/xxhash.py` falls back to `out/python/xxhash.dll`) | `%LOCALAPPDATA%\Programs\Python\Python313` |
 | devkitPro: devkitA64, libnx, deko3d, switch-tools, uam | devkitA64 r30 (GCC 16.1), libnx 4.12, deko3d 0.5 | `C:\devkitPro` (`DEVKITPRO=C:/devkitPro`) |
+| devkitPro's `switch-curl` (the in-game updater, `app/src/updater`) | `dkp-pacman -S switch-curl` | in devkitPro's portlibs; without it the NRO builds with no updater (a CMake warning) |
 | RenderDoc 1.46 (portable) | its `plugins\d3d12\dxcompiler.dll` (SPIR-V) and `plugins\spirv\glslangValidator.exe` | `RENDERDOC_DIR` |
 | The DXC binaries (`app/thirdparty/reblue-XenosRecomp/thirdparty/dxc-bin/bin`, `lib`) | the DirectX Shader Compiler release | not committed: copy them in |
 | The deko3d host tools (`out/deko3d_tools`: SPIRV-Cross, uam) | | not committed (`tools/deko3d_build_tools.sh`, or devkitPro's uam) |

@@ -49,6 +49,12 @@ class XamModule : public system::KernelModule {
 // (success, nothing switched). Set it before the guest starts.
 void SetSwapDiscHandler(void (*handler)(PPCContext& ctx, uint8_t* base));
 
+#if defined(__SWITCH__)
+// Port 205's reload (xam_info.cpp), for the app (nplus-nx's updater, 2026-12-07): the guest threads paused, the
+// homebrew loader asked to load nro_path (sdmc:/...) next, and the process ended. Does not return.
+[[noreturn]] void SwitchLoadNroAndExit(const char* nro_path);
+#endif
+
 }  // namespace xam
 }  // namespace kernel
 }  // namespace rex

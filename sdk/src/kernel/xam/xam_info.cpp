@@ -74,6 +74,30 @@ REXCVAR_DEFINE_BOOL(xam_swap_disc_signal, false, "Kernel",
 namespace rex {
 namespace kernel {
 namespace xam {
+
+#if defined(__SWITCH__)
+// Port 205's reload, callable (nplus-nx, 2026-12-07: the in-game updater's "Restart now", app/src/updater): every
+// other guest thread paused (the loader unmaps this NRO, and a thread still running its code crashed: sims3-nx's
+// Instruction Abort), the homebrew loader asked to load nro_path next, and the process left to the loader.
+void SwitchLoadNroAndExit(const char* nro_path) {
+  envSetNextLoad(nro_path, nro_path);
+  uint32_t paused = 0;
+  if (REX_KERNEL_STATE()) {
+    const RexSwitchHandle self = RexSwitchHandleFor(pthread_self());
+    auto threads = REX_KERNEL_OBJECTS()->GetObjectsByType<rex::system::XThread>();
+    for (auto& thread : threads) {
+      if (!thread->thread()) continue;
+      const RexSwitchHandle handle =
+          RexSwitchHandleFor(reinterpret_cast<pthread_t>(thread->thread()->native_handle()));
+      if (handle == REX_SWITCH_INVALID_HANDLE || handle == self) continue;
+      if (svcSetThreadActivity(handle, 1) == 0) ++paused;
+    }
+  }
+  REXKRNL_INFO("[loader] paused {} threads, loading {}", paused, nro_path);
+  rex::FlushLogging();
+  _exit(0);
+}
+#endif
 using namespace rex::system;
 
 u32 XamFeatureEnabled_entry(u32 unk) {
@@ -356,20 +380,7 @@ void XamLoaderLaunchTitle_entry(mapped_string raw_name_ptr, u32 flags) {
       }
       std::fclose(f);
     }
-    envSetNextLoad(__system_argv[0], __system_argv[0]);
-    const RexSwitchHandle self = RexSwitchHandleFor(pthread_self());
-    auto threads = REX_KERNEL_OBJECTS()->GetObjectsByType<rex::system::XThread>();
-    uint32_t paused = 0;
-    for (auto& thread : threads) {
-      if (!thread->thread()) continue;
-      const RexSwitchHandle handle =
-          RexSwitchHandleFor(reinterpret_cast<pthread_t>(thread->thread()->native_handle()));
-      if (handle == REX_SWITCH_INVALID_HANDLE || handle == self) continue;
-      if (svcSetThreadActivity(handle, 1) == 0) ++paused;
-    }
-    REXKRNL_INFO("[loader] paused {} threads, loading the NRO again", paused);
-    rex::FlushLogging();
-    _exit(0);
+    SwitchLoadNroAndExit(__system_argv[0]);
   }
 #endif
 
