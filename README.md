@@ -52,7 +52,7 @@ in their logs. These are measurements of those sessions, rather than a guarantee
 | Level editor | Opens; Mark Area has a crash fix, but a full create/save/reload cycle still needs verification |
 | Audio | No audio errors in the logs; listening checks still needed |
 | Online features | Xbox Live services are not supported |
-| Web installer | Live at [jedisolar1.github.io/N_PLUS-NX](https://jedisolar1.github.io/N_PLUS-NX/); the deploy serves release 0.1.0's NRO, checked against the manifest |
+| Web installer | Live at [jedisolar1.github.io/N_PLUS-NX](https://jedisolar1.github.io/N_PLUS-NX/); the deploy serves release 0.1.1's NRO, checked against the manifest |
 
 See the [progress notes](docs/nplus-progress.md) for the supporting evidence. It includes newer console
 results than some of the older testing pages.
@@ -67,9 +67,9 @@ nothing needs to be extracted or installed first.
 
 > [!NOTE]
 > **The hosted installer is live.** GitHub Pages serves the page together with `release/nplus-nx.nro` from the
-> [release-0.1.0](https://github.com/JediSolar1/N_PLUS-NX/releases/tag/release-0.1.0) GitHub release. Each deploy
+> [release-0.1.1](https://github.com/JediSolar1/N_PLUS-NX/releases/tag/release-0.1.1) GitHub release. Each deploy
 > checks the NRO against the SHA-256 in `installer/release/manifest.json`
-> (`1dd4af1429909aa6b1005615eee6d42bd90ac29c547c04efefaa47a995ef09be`) and stops if it does not match, so the page
+> (`da7b692e94604bf160da93f790fae98f9d88a72670604fd8d8d61da502eb63b3`) and stops if it does not match, so the page
 > always has the program its manifest names. No Switch toolchain or source build is needed to install.
 
 The page downloads the program and supporting files from its host, verifies their SHA-256 hashes and writes the zip

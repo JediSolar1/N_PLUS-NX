@@ -1,11 +1,11 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "builds": [
     {
       "edition": "Xbox Live Arcade package",
       "xex_sha256": "ebeb5652d9de8264df228aac16136d5f0aec5cb91310de0c406982af29a43f5e",
       "nro": "nplus-nx.nro",
-      "nro_sha256": "1dd4af1429909aa6b1005615eee6d42bd90ac29c547c04efefaa47a995ef09be",
+      "nro_sha256": "da7b692e94604bf160da93f790fae98f9d88a72670604fd8d8d61da502eb63b3",
       "game_files": {
         "Achievement_01.png": 7222,
         "Achievement_02.png": 6746,
