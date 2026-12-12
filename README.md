@@ -176,12 +176,15 @@ The shipped settings enable diagnostic logs in `sdmc:/switch/nplus-nx/logs/`. De
 ### In-game updates
 
 When the console is online, the game checks this repository's latest GitHub release in the background at start
-(the boot does not wait). If that release is newer than the installed NRO, a window over the game offers it:
-**A** installs it and deletes the old NRO, **Y** installs it and keeps the old NRO next to it as `nplus-nx.nro.bak`,
-**B** asks again next time and **X** skips that version. Nothing is downloaded unless you press **A** or **Y**. The
-download is checked against the release's SHA-256 and size before it replaces anything. Then **A** restarts into the
-new version or **B** keeps playing and uses it at the next start. Offline, or when GitHub cannot be reached, nothing is shown. Set `update_check = false` in `renut.toml` to
-turn the check off. The updater replaces only the NRO; game files, saves and `renut.toml` stay as they are.
+(the boot does not wait). If that release is newer than the installed NRO, a window over the game, in N+'s own style
+and font, offers it: **A** installs it, deletes the old NRO and restarts into the new version; **Y** does the same but
+keeps the old NRO next to it as `nplus-nx.nro.bak`; **B** asks again next time and **X** skips that version. Nothing
+is downloaded unless you press **A** or **Y**, and **B** cancels a download. The download is checked against the
+release's SHA-256 and size before it replaces anything. Offline, or when GitHub cannot be reached, nothing is shown.
+Set `update_check = false` in `renut.toml` to turn the check off. The updater replaces only the NRO; game files, saves
+and `renut.toml` stay as they are. The font is read from your own `game_root/Data0.zip` at start (nothing of the game
+is in the NRO); without it the window uses a plain font. `update_ui_preview = true` shows the window with a made-up
+release, without any download, to see how it looks.
 
 To roll back after installing with **Y**, rename `nplus-nx.nro.bak` to `nplus-nx.nro` (and add
 `update_check = false` if you want to stay on it).

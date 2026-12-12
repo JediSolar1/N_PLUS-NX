@@ -6,6 +6,9 @@
 REXCVAR_DEFINE_BOOL(update_check, true, "Update",
                     "nplus-nx: at start, ask GitHub whether a newer NRO has been released and, if so, offer it (nothing "
                     "is downloaded unless the player says yes). false: no check, no network use");
+REXCVAR_DEFINE_BOOL(update_ui_preview, false, "Update",
+                    "nplus-nx (tests): show the update popup at start with a made-up newer release, with no network "
+                    "use; its buttons only close it (A and Y show the download and installed screens first)");
 
 #if defined(__SWITCH__) && defined(NPLUS_UPDATER)
 
@@ -18,6 +21,7 @@ REXCVAR_DEFINE_BOOL(update_check, true, "Update",
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <imgui.h>
 
@@ -29,6 +33,7 @@ REXCVAR_DEFINE_BOOL(update_check, true, "Update",
 #include "renut_engine/gpu/banjo_renut_deko3d.h"  // the "Preparing shaders" screen goes first
 #include "nplus_update_logic.h"
 #include "nplus_update_net.h"
+#include "nplus_ui_font.h"
 
 #ifndef NPLUS_VERSION
 #error "NPLUS_VERSION (the NRO's version, app/CMakeLists.txt) is not defined"
@@ -52,7 +57,7 @@ enum class Stage {
   kFailed,       // the download or the install failed: a message, dismissed
 };
 
-enum class Choice { kNone, kDownload, kDownloadKeepBackup, kNotNow, kSkip, kCancel, kRestart, kLater, kDismiss };
+enum class Choice { kNone, kDownload, kDownloadKeepBackup, kNotNow, kSkip, kCancel, kDismiss };
 
 class Updater {
  public:
@@ -127,7 +132,48 @@ class Updater {
     return tag;
   }
 
+  // update_ui_preview: the screens with a made-up release one patch newer, nothing downloaded or installed.
+  void RunPreview() {
+    ReleaseInfo rel;
+    std::vector<uint32_t> parts;
+    if (!ParseVersion(NPLUS_VERSION, parts)) parts = {0, 0, 0};
+    while (parts.size() < 3) parts.push_back(0);
+    parts.back() += 1;
+    for (size_t i = 0; i < parts.size(); ++i) rel.version += (i ? "." : "") + std::to_string(parts[i]);
+    rel.tag = "release-" + rel.version;
+    rel.size = 52874143;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      release_ = rel;
+    }
+    REXLOG_INFO("[update] update_ui_preview: showing the popup for a made-up {}", rel.tag);
+    stage.store(Stage::kPrompt);
+    const Choice a = WaitAnswer();
+    if (a == Choice::kDownload || a == Choice::kDownloadKeepBackup) {
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        kept_backup_ = a == Choice::kDownloadKeepBackup;
+      }
+      total.store(rel.size);
+      cancel.store(false);
+      stage.store(Stage::kDownloading);
+      for (int i = 0; i <= 60 && !cancel.load(); ++i) {
+        done.store(rel.size * uint64_t(i) / 60);
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      }
+      if (!cancel.load()) {
+        stage.store(Stage::kInstalled);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1800));
+      }
+    }
+    stage.store(Stage::kIdle);
+  }
+
   void Run() {
+    if (REXCVAR_GET(update_ui_preview)) {
+      RunPreview();
+      return;
+    }
     const std::string self = net::SelfNroPath();
     if (self.empty()) {
       REXLOG_INFO("[update] not started from an NRO on the SD card (argv[0]): no update check");
@@ -249,14 +295,11 @@ class Updater {
     if (!keep_backup) std::remove((self + ".bak").c_str());
     REXLOG_INFO("[update] {} installed at {} (SHA-256 {}); the old NRO {}", rel.tag, self, sha,
                 keep_backup ? "is " + self + ".bak" : std::string("was deleted"));
+    // 0.1.2 (the owner's popup: "INSTALL & RESTART"): the installed screen shows for a moment, then the new NRO loads.
     stage.store(Stage::kInstalled);
-    if (WaitAnswer() == Choice::kRestart) {
-      stage.store(Stage::kIdle);
-      REXLOG_INFO("[update] restarting into {}", rel.tag);
-      restart_requested_.store(true);
-      return;
-    }
-    stage.store(Stage::kIdle);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1800));
+    REXLOG_INFO("[update] restarting into {}", rel.tag);
+    restart_requested_.store(true);
   }
 
  public:
@@ -301,7 +344,7 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
  protected:
   void OnDraw(ImGuiIO& io) override {
     if (g_updater->restart_requested_.load()) {
-      // On the UI thread, after the window closed: the homebrew loader loads the new NRO.
+      // On the UI thread: the homebrew loader loads the new NRO.
       const std::string path = g_updater->nro_path();
       rex::kernel::xam::SwitchLoadNroAndExit(path.c_str());
     }
@@ -325,30 +368,197 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
     // A button held when the window came up (the player was playing) is not an answer: all up first.
     if (!armed_ && !AnyButtonDown()) armed_ = true;
 
-    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.6f);
-    const ImVec2 size(io.DisplaySize.x * 0.62f, 0.0f);  // height 0: fitted to the text at every frame
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Always,
-                            ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(size, ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.94f);
-    if (ImGui::Begin("N+ update##nplus_update", nullptr,
-                     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
-                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav)) {
-      ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + size.x - ImGui::GetStyle().WindowPadding.x * 2);
-      switch (s) {
-        case Stage::kPrompt: DrawPrompt(); break;
-        case Stage::kDownloading: DrawDownloading(); break;
-        case Stage::kInstalled: DrawInstalled(); break;
-        case Stage::kFailed: DrawFailed(); break;
-        default: break;
-      }
-      ImGui::PopTextWrapPos();
+    // 0.1.2 (the owner's mock-up, in N+'s own look): a dark panel with a light frame, a yellow title bar with a running
+    // figure, the release in large type, four bevelled buttons with the Switch's coloured button letters, and a footer
+    // strip. Drawn on the foreground draw list in the mock-up's units (788 x 452), scaled to the screen.
+    const float w = std::min(io.DisplaySize.x * 0.66f, io.DisplaySize.y * 1.16f);
+    const float u = w / 788.0f;
+    Panel p{ImGui::GetForegroundDrawList(), ImVec2((io.DisplaySize.x - w) * 0.5f, (io.DisplaySize.y - 452.0f * u) * 0.5f),
+            u, nplus::ui::UiFont()};
+    // The game shows through, darkened.
+    p.dl->AddRectFilled(ImVec2(0, 0), io.DisplaySize, IM_COL32(0, 0, 0, 140));
+    p.Frame();
+    switch (s) {
+      case Stage::kPrompt: DrawPrompt(p); break;
+      case Stage::kDownloading: DrawDownloading(p); break;
+      case Stage::kInstalled: DrawInstalled(p); break;
+      case Stage::kFailed: DrawFailed(p); break;
+      default: break;
     }
-    ImGui::End();
-    ImGui::PopFont();
   }
 
  private:
+  // ---- The look ----------------------------------------------------------------------------------------------------
+  static constexpr ImU32 kYellow = IM_COL32(245, 208, 0, 255);
+  static constexpr ImU32 kInk = IM_COL32(20, 20, 20, 255);
+  static constexpr ImU32 kPanel = IM_COL32(40, 40, 40, 250);
+  static constexpr ImU32 kFrame = IM_COL32(196, 196, 196, 255);
+  static constexpr ImU32 kText = IM_COL32(226, 226, 226, 255);
+  static constexpr ImU32 kDim = IM_COL32(168, 168, 168, 255);
+  static constexpr ImU32 kStrip = IM_COL32(62, 62, 62, 255);
+  static constexpr ImU32 kStripText = IM_COL32(150, 150, 150, 255);
+
+  struct Badge {
+    const char* letter;
+    ImU32 fill, letter_col;
+  };
+  static constexpr Badge kBadgeA{"A", IM_COL32(30, 110, 40, 255), kYellow};
+  static constexpr Badge kBadgeB{"B", IM_COL32(222, 64, 64, 255), kInk};
+  static constexpr Badge kBadgeX{"X", IM_COL32(58, 118, 222, 255), kInk};
+  static constexpr Badge kBadgeY{"Y", kYellow, kInk};
+
+  // Where the middle of a capital letter sits, as a share of the font size below the text's top (N+'s font).
+  static constexpr float kCapMid = 0.77f;
+
+  struct Panel {
+    ImDrawList* dl;
+    ImVec2 o;  // the panel's top left
+    float u;   // pixels per mock-up unit
+    ImFont* font;
+
+    ImVec2 P(float x, float y) const { return ImVec2(o.x + x * u, o.y + y * u); }
+    ImVec2 Size(const char* t, float size) const {
+      return font->CalcTextSizeA(size * u, FLT_MAX, 0.0f, t);
+    }
+    void Text(float x, float y, float size, ImU32 col, const char* t) const {
+      dl->AddText(font, size * u, P(x, y), col, t);
+    }
+    // Centred between x0 and x1. A "\xE2\x80\xA2" (bullet) is drawn as a square dot: N+'s font has no bullet.
+    void Centred(float y, float size, ImU32 col, const char* t, float x0 = 0, float x1 = 788) const {
+      static const std::string kBullet = "\xE2\x80\xA2";
+      std::vector<std::string> parts;
+      std::string text = t;
+      for (size_t at; (at = text.find(kBullet)) != std::string::npos;) {
+        parts.push_back(text.substr(0, at));
+        text.erase(0, at + kBullet.size());
+      }
+      parts.push_back(text);
+      const float gap = size * 0.7f;
+      float tw = gap * float(parts.size() - 1);
+      for (const auto& part : parts) tw += Size(part.c_str(), size).x / u;
+      float x = x0 + (x1 - x0 - tw) * 0.5f;
+      for (size_t i = 0; i < parts.size(); ++i) {
+        if (i) {
+          const float d = size * 0.22f, cy = y + size * kCapMid;
+          dl->AddRectFilled(P(x + (gap - d) * 0.5f, cy - d * 0.5f), P(x + (gap + d) * 0.5f, cy + d * 0.5f), col);
+          x += gap;
+        }
+        Text(x, y, size, col, parts[i].c_str());
+        x += Size(parts[i].c_str(), size).x / u;
+      }
+    }
+    // A box with its top-right and bottom-left corners cut, N+'s bevel.
+    void Bevel(float x0, float y0, float x1, float y1, float cut, ImU32 fill, ImU32 line, float thick) const {
+      const ImVec2 pts[6] = {P(x0, y0), P(x1 - cut, y0), P(x1, y0 + cut), P(x1, y1), P(x0 + cut, y1), P(x0, y1 - cut)};
+      if (fill) dl->AddConvexPolyFilled(pts, 6, fill);
+      if (line) dl->AddPolyline(pts, 6, line, ImDrawFlags_Closed, thick * u);
+    }
+    void Frame() const {
+      Bevel(0, 0, 788, 452, 22, kPanel, 0, 0);
+      Bevel(8, 8, 780, 444, 18, 0, kFrame, 3);
+    }
+    void Header(const char* title) const {
+      Bevel(26, 20, 764, 80, 16, kYellow, 0, 0);
+      Text(44, 26, 44, kInk, title);
+      Runner(690, 30, 5.0f);
+    }
+    // A small running figure with speed lines (pixel art, drawn as rectangles).
+    void Runner(float x, float y, float px) const {
+      static const char* kSprite[] = {
+          "......##..", "......##..", "....#####.", "...#.##..#", ".....##...", "....#..#..", "...#....#.", "..#......#",
+      };
+      for (int r = 0; r < 8; ++r)
+        for (int c = 0; c < 10; ++c)
+          if (kSprite[r][c] == '#')
+            dl->AddRectFilled(P(x + c * px, y + r * px), P(x + (c + 1) * px, y + (r + 1) * px), kInk);
+      dl->AddRectFilled(P(x - 44, y + 3 * px), P(x - 12, y + 4 * px), kInk);
+      dl->AddRectFilled(P(x - 58, y + 6 * px), P(x - 20, y + 7 * px), kInk);
+    }
+    void Button(float x0, float y0, float x1, float y1, const Badge& b, const char* label, bool primary) const {
+      Bevel(x0, y0, x1, y1, 14, primary ? kYellow : 0, primary ? 0 : kFrame, 2.5f);
+      const float mid = (y0 + y1) * 0.5f;
+      const ImVec2 c = P(x0 + 34, mid);
+      dl->AddCircleFilled(c, 15 * u, b.fill, 24);
+      dl->AddCircle(c, 15 * u, kInk, 24, 2.0f * u);
+      const ImVec2 ls = Size(b.letter, 22);
+      dl->AddText(font, 22 * u, P(x0 + 34 - ls.x / u * 0.5f, mid - 22 * kCapMid), b.letter_col, b.letter);
+      // Shrink a label that is wider than the room right of the badge.
+      const float room = x1 - x0 - 62 - 18;
+      float size = 24;
+      const float width = Size(label, size).x / u;
+      if (width > room) size = 24 * room / width;
+      Text(x0 + 62, mid - size * kCapMid, size, primary ? kInk : kText, label);
+    }
+    void Footer(const char* t) const {
+      dl->AddRectFilled(P(10, 404), P(778, 442), kStrip);
+      for (int i = 0; i < 4; ++i) {
+        Text(44 + i * 34, 410, 24, kStripText, "+");
+        Text(616 + i * 34, 410, 24, kStripText, "+");
+      }
+      Centred(412, 20, kStripText, t);
+    }
+  };
+
+  // ---- The screens -------------------------------------------------------------------------------------------------
+  void DrawPrompt(const Panel& p) {
+    const ReleaseInfo rel = g_updater->release();
+    p.Header("UPDATE AVAILABLE");
+    const std::string title = "N+ v" + rel.version + " is ready";
+    p.Centred(98, 52, kText, title.c_str());
+    const std::string sub = "Verified download \xE2\x80\xA2 " + Megabytes(rel.size) + "   (you have v" +
+                            g_updater->current_version() + ")";
+    p.Centred(166, 26, kDim, sub.c_str());
+    p.Centred(204, 32, kText, "Install now?");
+    p.Button(26, 262, 388, 320, kBadgeA, "INSTALL & RESTART", true);
+    p.Button(400, 262, 764, 320, kBadgeY, "INSTALL + KEEP BACKUP", false);
+    p.Button(26, 332, 388, 390, kBadgeB, "NOT NOW", false);
+    p.Button(400, 332, 764, 390, kBadgeX, "SKIP VERSION", false);
+    p.Footer("SHA-256 VERIFIED \xE2\x80\xA2 HTTPS");
+    if (Pressed(kA, ImGuiKey_Enter)) g_updater->Reply(Choice::kDownload);
+    else if (YPressed()) g_updater->Reply(Choice::kDownloadKeepBackup);
+    else if (Pressed(kB, ImGuiKey_Escape)) g_updater->Reply(Choice::kNotNow);
+    else if (Pressed(kX)) g_updater->Reply(Choice::kSkip);
+  }
+
+  void DrawDownloading(const Panel& p) {
+    const uint64_t d = g_updater->done.load(), t = g_updater->total.load();
+    p.Header("DOWNLOADING");
+    const std::string title = "N+ v" + g_updater->release().version;
+    p.Centred(98, 52, kText, title.c_str());
+    const std::string sub = t ? Megabytes(d) + " of " + Megabytes(t) : Megabytes(d);
+    p.Centred(166, 26, kDim, sub.c_str());
+    p.Centred(204, 32, kText, "Please wait...");
+    // The bar: N+'s yellow in a bevelled frame.
+    const float frac = t ? std::min(1.0f, float(double(d) / double(t))) : 0.0f;
+    p.Bevel(26, 262, 764, 320, 14, 0, kFrame, 2.5f);
+    if (frac > 0) p.dl->AddRectFilled(p.P(34, 270), p.P(34 + (756 - 34) * frac, 312), kYellow);
+    p.Button(26, 332, 388, 390, kBadgeB, "CANCEL", false);
+    p.Footer("SHA-256 VERIFIED \xE2\x80\xA2 HTTPS");
+    if (Pressed(kB, ImGuiKey_Escape)) g_updater->Reply(Choice::kCancel);
+  }
+
+  void DrawInstalled(const Panel& p) {
+    p.Header("UPDATE INSTALLED");
+    const std::string title = "N+ v" + g_updater->release().version + " installed";
+    p.Centred(98, 52, kText, title.c_str());
+    p.Centred(166, 26, kDim,
+              g_updater->kept_backup() ? "Old version kept as nplus-nx.nro.bak" : "Old version removed");
+    p.Centred(220, 32, kText, "Restarting...");
+    p.Footer("SHA-256 VERIFIED \xE2\x80\xA2 HTTPS");
+  }
+
+  void DrawFailed(const Panel& p) {
+    p.Header("UPDATE FAILED");
+    p.Centred(98, 52, kText, "Not installed");
+    // The reason, wrapped to the panel.
+    const std::string why = g_updater->message();
+    p.dl->AddText(p.font, 24 * p.u, p.P(60, 168), kDim, why.c_str(), nullptr, 668 * p.u);
+    p.Button(26, 332, 388, 390, kBadgeA, "OK", true);
+    p.Footer("YOUR CURRENT VERSION IS UNCHANGED");
+    if (Pressed(kA, ImGuiKey_Enter) || Pressed(kB, ImGuiKey_Escape)) g_updater->Reply(Choice::kDismiss);
+  }
+
+  // ---- Input -------------------------------------------------------------------------------------------------------
   bool AnyButtonDown() const {
     for (ImGuiKey k : kButtons)
       if (ImGui::IsKeyDown(k)) return true;
@@ -369,67 +579,6 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
     return text;
   }
 
-  void DrawPrompt() {
-    const ReleaseInfo rel = g_updater->release();
-    ImGui::Text("A new version of N+ is available.");
-    ImGui::Spacing();
-    ImGui::Text("Installed: %s", g_updater->current_version().c_str());
-    ImGui::Text("Latest: %s%s%s", rel.version.c_str(), rel.name.empty() || rel.name == rel.tag ? "" : "  -  ",
-                rel.name.empty() || rel.name == rel.tag ? "" : rel.name.c_str());
-    if (rel.size) ImGui::TextDisabled("Download: %s from GitHub", Megabytes(rel.size).c_str());
-    ImGui::Spacing();
-    ImGui::TextWrapped("Download and install it?");
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Text("(A) Install (replaces this version)");
-    ImGui::Text("(Y) Install and keep this version as a backup");
-    ImGui::Text("(B) Not now    (X) Skip this version");
-    if (Pressed(kA, ImGuiKey_Enter)) g_updater->Reply(Choice::kDownload);
-    else if (YPressed()) g_updater->Reply(Choice::kDownloadKeepBackup);
-    else if (Pressed(kB, ImGuiKey_Escape)) g_updater->Reply(Choice::kNotNow);
-    else if (Pressed(kX)) g_updater->Reply(Choice::kSkip);
-  }
-
-  void DrawDownloading() {
-    const uint64_t d = g_updater->done.load(), t = g_updater->total.load();
-    ImGui::Text("Downloading N+ %s...", g_updater->release().version.c_str());
-    ImGui::Spacing();
-    const float frac = t ? std::min(1.0f, float(double(d) / double(t))) : 0.0f;
-    const std::string label = t ? Megabytes(d) + " of " + Megabytes(t) : Megabytes(d);
-    ImGui::ProgressBar(frac, ImVec2(-1.0f, 0.0f), label.c_str());
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Text("(B) Cancel");
-    if (Pressed(kB, ImGuiKey_Escape)) g_updater->Reply(Choice::kCancel);
-  }
-
-  void DrawInstalled() {
-    ImGui::Text("N+ %s is installed.", g_updater->release().version.c_str());
-    ImGui::Spacing();
-    if (g_updater->kept_backup())
-      ImGui::TextWrapped("Restart now to play it? Progress not yet saved by the game is lost. The previous NRO is "
-                         "kept next to it as %s.",
-                         g_updater->backup_name().c_str());
-    else
-      ImGui::TextWrapped("Restart now to play it? Progress not yet saved by the game is lost.");
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Text("(A) Restart now    (B) Later (used at the next start)");
-    if (Pressed(kA, ImGuiKey_Enter)) g_updater->Reply(Choice::kRestart);
-    else if (Pressed(kB, ImGuiKey_Escape)) g_updater->Reply(Choice::kLater);
-  }
-
-  void DrawFailed() {
-    ImGui::Text("The update was not installed.");
-    ImGui::Spacing();
-    ImGui::TextWrapped("%s", g_updater->message().c_str());
-    ImGui::TextWrapped("The current version stays as it is.");
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Text("(A) OK");
-    if (Pressed(kA, ImGuiKey_Enter) || Pressed(kB, ImGuiKey_Escape)) g_updater->Reply(Choice::kDismiss);
-  }
-
   bool blocking_ = false;  // this window has the controllers (rex::ui::SetGameInputBlocked)
   bool armed_ = false;     // every button was up since it opened
   bool y_was_down_ = true; // Y held when the window came up is not a press
@@ -439,7 +588,7 @@ class UpdaterDialog final : public rex::ui::ImGuiDialog {
 
 void RegisterUpdater(rex::ui::ImGuiDrawer* drawer) {
   if (g_updater) return;
-  if (!REXCVAR_GET(update_check)) {
+  if (!REXCVAR_GET(update_check) && !REXCVAR_GET(update_ui_preview)) {
     REXLOG_INFO("[update] update_check = false: no update check");
     return;
   }
