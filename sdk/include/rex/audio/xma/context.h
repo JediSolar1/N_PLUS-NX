@@ -13,6 +13,7 @@
 
 #include <array>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cstdint>
 #include <mutex>
@@ -175,6 +176,91 @@ struct XMA_CONTEXT_DATA {
 };
 static_assert_size(XMA_CONTEXT_DATA, 64);
 
+// Port 463 (2026-12-01, from rr6-nx; XMASetLoopData, kernel/xboxkrnl/xboxkrnl_audio_xma.cpp): a context's loop fields in
+// guest memory (big-endian words) set to these values, each word with one atomic update, so what the decoder writes to
+// the same words at that moment (buffer valid flags, read offsets) is kept. Only the loop fields' bits change. From
+// Ridge Racer 6 Recomp's src/xma_loop_fix.cpp, by Sirhalo23 (BSD 3-Clause, THIRD_PARTY_NOTICES.md).
+inline void SetContextLoopFields(void* context_be, uint32_t loop_start, uint32_t loop_end, uint32_t loop_count,
+                                 uint32_t subframe_end, uint32_t subframe_skip) {
+  constexpr int kWords = sizeof(XMA_CONTEXT_DATA) / 4;
+  auto bits = [](auto fill) {
+    uint8_t zero[sizeof(XMA_CONTEXT_DATA)] = {};
+    XMA_CONTEXT_DATA data(zero);
+    fill(data);
+    return std::bit_cast<std::array<uint32_t, kWords>>(data);
+  };
+  static const auto mask = bits([](XMA_CONTEXT_DATA& d) {
+    d.loop_count = 0xFF;
+    d.loop_subframe_end = 0x3;
+    d.loop_subframe_skip = 0x7;
+    d.loop_start = 0x3FFFFFF;
+    d.loop_end = 0x3FFFFFF;
+  });
+  const auto wanted = bits([&](XMA_CONTEXT_DATA& d) {
+    d.loop_start = loop_start;  // the bitfields keep their low bits (26, 26, 8, 2, 3)
+    d.loop_end = loop_end;
+    d.loop_count = loop_count;
+    d.loop_subframe_end = subframe_end;
+    d.loop_subframe_skip = subframe_skip;
+  });
+  auto* words = static_cast<uint32_t*>(context_be);
+  for (int i = 0; i < kWords; ++i) {
+    if (!mask[i])
+      continue;
+    std::atomic_ref<uint32_t> word(words[i]);
+    uint32_t old_be = word.load(std::memory_order_relaxed);
+    uint32_t new_be;
+    do {
+      new_be = rex::byte_swap((rex::byte_swap(old_be) & ~mask[i]) | (wanted[i] & mask[i]));
+    } while (!word.compare_exchange_weak(old_be, new_be, std::memory_order_acq_rel));
+  }
+}
+
+// Port 775 (2026-12-14, from edge_of_time_nx 1.0.0, github.com/boraeskicioglu/edge_of_time_nx; its native/deko3d/xma_fields.h
+// is BSD 3-Clause): the bits 'mask' of a context's word set to value's with one atomic update, so what another thread
+// changes in the same word at that moment is kept. The game's calls and the decoder share a context's words: the decoder's
+// write offset and buffer valid flags, the game's read offset. xma_context_word_updates (xma_context.cpp).
+inline void UpdateContextWord(void* context_be, size_t index, uint32_t mask, uint32_t value) {
+  if (!mask || index >= sizeof(XMA_CONTEXT_DATA) / 4)
+    return;
+  std::atomic_ref<uint32_t> word(static_cast<uint32_t*>(context_be)[index]);
+  uint32_t old_be = word.load(std::memory_order_relaxed);
+  uint32_t new_be;
+  do {
+    new_be = rex::byte_swap((rex::byte_swap(old_be) & ~mask) | (value & mask));
+  } while (!word.compare_exchange_weak(old_be, new_be, std::memory_order_release, std::memory_order_relaxed));
+}
+
+// What a decode step changed, published: only the fields that differ from what it started with, each word at once, the
+// samples' write offset (word 0) last. A field the decoder did not change is the game's: its own change made during the
+// step stays. The output read offset is never written (the game's alone; port 57).
+inline void PublishDecodeProgress(void* context_be, const XMA_CONTEXT_DATA& before, const XMA_CONTEXT_DATA& after) {
+  uint32_t mask = 0;
+  if (before.input_buffer_read_offset != after.input_buffer_read_offset)
+    mask |= 0x03FFFFFFu;
+  if (before.error_status != after.error_status)
+    mask |= 0x1Fu << 26;
+  UpdateContextWord(context_be, 2, mask, after.input_buffer_read_offset | (uint32_t(after.error_status) << 26));
+  if (before.current_buffer != after.current_buffer)
+    UpdateContextWord(context_be, 4, 1u << 31, uint32_t(after.current_buffer) << 31);
+  if (before.output_buffer_valid && !after.output_buffer_valid)
+    UpdateContextWord(context_be, 1, 1u << 31, 0);
+  mask = 0;
+  if (before.input_buffer_0_valid && !after.input_buffer_0_valid)
+    mask |= 1u << 20;
+  if (before.input_buffer_1_valid && !after.input_buffer_1_valid)
+    mask |= 1u << 21;
+  if (before.loop_count != after.loop_count)
+    mask |= 0xFFu << 12;
+  if (before.output_buffer_write_offset != after.output_buffer_write_offset)
+    mask |= 0x1Fu << 27;
+  UpdateContextWord(context_be, 0, mask,
+                    (uint32_t(after.loop_count) << 12) | (uint32_t(after.output_buffer_write_offset) << 27));
+}
+
+// xma_context_word_updates (xma_context.cpp), read once.
+bool ContextWordUpdates();
+
 #pragma pack(push, 1)
 // XMA2WAVEFORMATEX
 struct Xma2ExtraData {
@@ -289,7 +375,8 @@ class XmaContext {
   memory::RingBuffer PrepareOutputRingBuffer(XMA_CONTEXT_DATA* data);
   int PrepareDecoder(int sample_rate, bool is_two_channel);
   void PreparePacket(uint32_t frame_size, uint32_t frame_padding);
-  bool DecodePacket(AVCodecContext* av_context, const AVPacket* av_packet, AVFrame* av_frame);
+  // pgr3-nx (2026-12-02): the frame by reference: one found written by something else is replaced (DecodePacket).
+  bool DecodePacket(AVCodecContext* av_context, const AVPacket* av_packet, AVFrame*& av_frame);
 
   void StoreContextMerged(const XMA_CONTEXT_DATA& data, const XMA_CONTEXT_DATA& initial_data,
                           uint8_t* context_ptr);
@@ -320,7 +407,12 @@ class XmaContext {
   // Packet data buffer (two packets worth for split frame handling)
   std::array<uint8_t, kBytesPerPacketData * 2> input_buffer_;
   // First byte contains bit offset information
-  std::array<uint8_t, 1 + 4096> xma_frame_;
+  // pgr3-nx (2026-12-02, the XMA worker's crash): the largest packet PreparePacket makes is the padding byte and 4097
+  // data bytes (a 32,767-bit frame from bit 7 of its first byte; the array had 4096, so such a frame wrote one byte past
+  // it), then FFmpeg's AV_INPUT_BUFFER_PADDING_SIZE bytes, which its bit reader may read and ProcessFrame zeroes.
+  static constexpr size_t kXmaPacketMaxBytes = 1 + 4097;
+  static constexpr size_t kXmaPacketPadding = 64;  // AV_INPUT_BUFFER_PADDING_SIZE (static_assert in xma_context.cpp)
+  std::array<uint8_t, kXmaPacketMaxBytes + kXmaPacketPadding> xma_frame_;
   // Conversion buffer for up to 2-channel frame
   std::array<uint8_t, kBytesPerFrameChannel * 2> raw_frame_;
 
@@ -358,7 +450,7 @@ class XmaContext {
   bool cache_behind_ = false;
   uint32_t cache_prev_size_ = 0;
   uint64_t cache_prev_hash_ = 0;
-  std::array<uint8_t, 1 + 4096 + 64> cache_prev_packet_;  // (xma_frame_'s size and AV_INPUT_BUFFER_PADDING_SIZE)
+  std::array<uint8_t, kXmaPacketMaxBytes + kXmaPacketPadding> cache_prev_packet_;  // (a packet and FFmpeg's padding)
   void CacheKeepPrev(const uint8_t* data, uint32_t size, uint64_t hash);
   // blur-nx (2026-11-13, M-05 lazy open, xma_context.cpp PrepareDecoder): the format of the codec (0: none yet, or a
   // new sound: ResetDecoderState), whether it still has to be opened fresh for it (OpenCodec, which counts the opens

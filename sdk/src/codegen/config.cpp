@@ -121,6 +121,11 @@ void ApplyToml(const toml::table& toml, RecompilerConfig& cfg, const std::string
   MergeBool(cfg.rotateWordShifts, toml["rotate_word_shifts"].value_or(false), hasBool("rotate_word_shifts"),
             "rotate_word_shifts");
   MergeBool(cfg.fctiInline, toml["fcti_inline"].value_or(false), hasBool("fcti_inline"), "fcti_inline");
+  // port 467: on by default
+  MergeBool(cfg.fctid2p63Exact, toml["fctid_2p63_exact"].value_or(true), hasBool("fctid_2p63_exact"),
+            "fctid_2p63_exact");
+  MergeBool(cfg.shiftCarryExact, toml["shift_carry_exact"].value_or(true), hasBool("shift_carry_exact"),
+            "shift_carry_exact");
   MergeBool(cfg.fpCopyPairs, toml["fp_copy_pairs"].value_or(false), hasBool("fp_copy_pairs"), "fp_copy_pairs");
   MergeBool(cfg.fpCopyForwarding, toml["fp_copy_forwarding"].value_or(false), hasBool("fp_copy_forwarding"),
             "fp_copy_forwarding");
@@ -140,6 +145,8 @@ void ApplyToml(const toml::table& toml, RecompilerConfig& cfg, const std::string
   MergeBool(cfg.vcmpbfpCr6Exact, toml["vcmpbfp_cr6_exact"].value_or(false), hasBool("vcmpbfp_cr6_exact"),
             "vcmpbfp_cr6_exact");
   MergeBool(cfg.vupkd3dExact, toml["vupkd3d_exact"].value_or(false), hasBool("vupkd3d_exact"), "vupkd3d_exact");
+  MergeBool(cfg.vupkd3dPacked64Exact, toml["vupkd3d_packed64_exact"].value_or(true),
+            hasBool("vupkd3d_packed64_exact"), "vupkd3d_packed64_exact");  // pgr3-nx (2026-12-02)
   MergeBool(cfg.fpscrMovesExact, toml["fpscr_moves_exact"].value_or(false), hasBool("fpscr_moves_exact"),
             "fpscr_moves_exact");
   MergeBool(cfg.extraInstructions, toml["extra_instructions"].value_or(false), hasBool("extra_instructions"),

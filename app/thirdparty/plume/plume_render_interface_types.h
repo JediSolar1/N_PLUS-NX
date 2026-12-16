@@ -187,6 +187,16 @@ namespace plume {
         // other back ends never get them); after the others, so no earlier value moves.
         R8G8B8A8_UNORM_SRGB,
         B8G8R8A8_UNORM_SRGB,
+        // pgr3-nx (2026-12-14, pgr3_packed_vertices): vertex elements only, deko3d only (the other back ends never get them):
+        // the first component in the lowest bits; *SCALED: integers read as floats.
+        R10G10B10A2_SNORM_VERTEX,
+        R10G10B10A2_UNORM_VERTEX,
+        R16G16B16A16_SSCALED,
+        R16G16B16A16_USCALED,
+        R16G16_SSCALED,
+        R16G16_USCALED,
+        R8G8B8A8_SSCALED,
+        R8G8B8A8_USCALED,
         MAX
     };
 
@@ -474,7 +484,10 @@ namespace plume {
             DEPTH_TARGET = 1U << 1,
             STORAGE = 1U << 2,
             UNORDERED_ACCESS = 1U << 3,
-            CUBE = 1U << 4
+            CUBE = 1U << 4,
+            // pgr4-nx (2026-12-11, blacklight_reswitch's LSFG): deko3d: a render target without the hardware
+            // compression colour targets get (an image the copy and 2D engines read as plain texels). Others: ignored.
+            NO_COMPRESSION = 1U << 5
         };
     };
 
@@ -562,6 +575,8 @@ namespace plume {
         case RenderFormat::R32G32B32_SINT:
             return 12;
         case RenderFormat::R16G16B16A16_TYPELESS:
+        case RenderFormat::R16G16B16A16_SSCALED:  // pgr3-nx (2026-12-14)
+        case RenderFormat::R16G16B16A16_USCALED:
         case RenderFormat::R16G16B16A16_FLOAT:
         case RenderFormat::R16G16B16A16_UNORM:
         case RenderFormat::R16G16B16A16_UINT:
@@ -581,6 +596,12 @@ namespace plume {
         case RenderFormat::R8G8B8A8_SINT:
         case RenderFormat::B8G8R8A8_UNORM:
         case RenderFormat::B8G8R8A8_UNORM_SRGB:  // dmc_devil-nx
+        case RenderFormat::R10G10B10A2_SNORM_VERTEX:  // pgr3-nx (2026-12-14)
+        case RenderFormat::R10G10B10A2_UNORM_VERTEX:
+        case RenderFormat::R16G16_SSCALED:
+        case RenderFormat::R16G16_USCALED:
+        case RenderFormat::R8G8B8A8_SSCALED:
+        case RenderFormat::R8G8B8A8_USCALED:
         case RenderFormat::R16G16_TYPELESS:
         case RenderFormat::R16G16_FLOAT:
         case RenderFormat::R16G16_UNORM:

@@ -66,6 +66,7 @@ u32 BoundDeclType(u32 type);
 // little-endian host format reads a word.
 enum class ElementConversion : u8 {
   Copy32,       // each word endian-swapped and stored little-endian
+  Copy32Masked, // pgr3-nx (2026-12-14, pgr3_packed_vertices): one word, as Copy32, then & word_and | word_or
   Copy32Finite, // vivapinata-nx: a single 32-bit float, as Copy32 with infinities and NaNs made the largest finite value
   ExpandFloat,  // decoded (and swizzled) to four 32-bit floats on the CPU
 };
@@ -79,6 +80,7 @@ struct HostVertexElement {
   // Copy32 of 16-bit components whose bound swizzle exchanges each pair: the
   // halves of every word are swapped back instead.
   bool swap_halves = false;
+  u32 word_and = ~0u, word_or = 0;  // Copy32Masked
   DeclType type;
   u32 components = 0;     // host components written (ExpandFloat)
   u8 usage = 0;
