@@ -1,1 +1,4 @@
-# katamari-nx: empty until this game's console profile
+# renut-ultimate (game-code idea 71, tools/pgo_hot_edges.py): from the PGO run of pgo-inplace (the 1.0.2 console run):
+# the leaves of 13-128 guest instructions with at least 0.01 % of its arc activity, and each direct caller
+# in another file that it entered (tools/inline_leaves.py --hot). caller callee
+# nplus-nx: empty until N+'s own console profile (the lines above described Beautiful Katamari's list, which stays in the base).

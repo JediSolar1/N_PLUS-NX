@@ -1,0 +1,2 @@
+# Stores that mostly find their value in place (tools/silent_stores.py), from a cache census of this game.
+# nplus-nx: empty until N+'s own cache census (Beautiful Katamari's stores stay in the base).

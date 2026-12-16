@@ -137,6 +137,14 @@ struct RecompilerConfig {
   // also CORRECTS the AArch64 build: simde's portable conversion rounds with C round() (halves away from zero),
   // the Xbox 360 and the x86 build round in the current mode (halves to even).
   bool fctiInline = false;
+  // Port 467 (2026-12-01; upstream ReXGlue SDK v0.12, BSD-3-Clause, its c9f19382fd and 02a002f819): two exact fixes, on.
+  //   fctid_2p63_exact    fctid / fctidz without fcti_inline: exactly 2^63 gives INT64_MAX, as on the 360 (the test
+  //                       was `> double(LLONG_MAX)`, which is 2^63 itself, so x86's conversion gave INT64_MIN there).
+  //                       fcti_inline's helpers did already.
+  //   shift_carry_exact   srad / sraw: a shift of 64 (32) or more takes every bit out, and XER[CA] is the sign; the
+  //                       clamp to 63 (31) gave CA 0 for INT64_MIN (INT32_MIN), whose only set bit stayed in.
+  bool fctid2p63Exact = true;
+  bool shiftCarryExact = true;
   // sa2-nx (second CPU round): a float copied through a register (lfs / lfsx, then stfs / stfsx of the same
   // register: structure and matrix copies) needs no flush mode. The load keeps its bits in a local of that register
   // (fb0..fb31) and gives the register its value through rex::ppc::SingleToDoublePure (integer arithmetic for a
@@ -211,6 +219,13 @@ struct RecompilerConfig {
   //                          lvsl128 / lvsr128, the LRU-hint vector loads and stores, and every OE form).
   bool vcmpbfpCr6Exact = false;
   bool vupkd3dExact = false;
+  // pgr3-nx (2026-12-02): vupkd3d_packed64_exact   vupkd3d128 type 6 (NORMPACKED64) alone in vupkd3d_exact's form (the
+  // guest's low doubleword, the 3.0 / 1.0 biases), the other types as they are (their default forms and
+  // tools/vupkd3d_neon.py's NEON form). Project Gotham Racing 3's animation keys (sub_8225F8A8) are NORMPACKED64: with
+  // the default form every animated translation decoded as garbage (a zero field as -768), the drivers' skeletons
+  // blew apart and the cockpit camera, at the driver's head, went under the road. Off by default in pgr3-nx; on in the base
+  // since port 794 (the exact form; a game without type 6, as Beautiful Katamari, gets the same code).
+  bool vupkd3dPacked64Exact = true;
   bool fpscrMovesExact = false;
   bool extraInstructions = false;
   // renut-ultimate (2026-11-16, port 144; tw2de_nx's, ON by default at the user's word: "port the speed ups as on by
